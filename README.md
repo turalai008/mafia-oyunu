@@ -48,7 +48,7 @@ Oyunun açıldığı kompüterdə otağı açın, “Öz səsinizlə elanlar” 
 
 ## İnternetdə (Render)
 
-`render.yaml` hazırdır: Render-də “New → Blueprint” seçib bu layihəni göstərmək kifayətdir. Orada hər otağın öz linki olur (`/?r=KOD`), otaqlar qarışmır. Otaqlar yaddaşdadır, amma server yenidən başlasa, gedən oyun itmir: şifrəli surət aparıcının brauzerində durur (`game/save.js`), server onu geri alır, telefonlar özləri qoşulur. Açarı (`SAVE_KEY`) Render özü yaradır, o olmasa, oyun yadda saxlanmır. Demo oyun saxlanmır. Pulsuz variant 15 dəqiqə boş qalanda yatır, ilk açılış təxminən bir dəqiqə çəkir. Kompüterdə eyni rejim: `ONLINE=1 npm start`.
+`render.yaml` hazırdır: Render-də “New → Blueprint” seçib bu layihəni göstərmək kifayətdir. Sayt hər yenilikdən sonra özü yenilənsin deyə GitHub hesabı Render-ə qoşulmalıdır (Account Security → Git Deployment Credentials); qoşulmayıbsa, “Manual Deploy → Deploy latest commit” basılır. Orada hər otağın öz linki olur (`/?r=KOD`), otaqlar qarışmır. Otaqlar yaddaşdadır, amma server yenidən başlasa, gedən oyun itmir: şifrəli surət aparıcının brauzerində durur (`game/save.js`), server onu geri alır, telefonlar özləri qoşulur. Açarı (`SAVE_KEY`) Render özü yaradır, o olmasa, oyun yadda saxlanmır. Demo oyun saxlanmır. Pulsuz variant 15 dəqiqə boş qalanda yatır, ilk açılış təxminən bir dəqiqə çəkir. Kompüterdə eyni rejim: `ONLINE=1 npm start`.
 
 ## GitHub
 
