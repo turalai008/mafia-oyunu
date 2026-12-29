@@ -17,6 +17,8 @@ function table(roles) {
   r.toNight(mod.id); assert.equal(r.phase, 'night'); assert.equal(r.day, 2);
   return { r, ps, mod };
 }
+// Aparıcı olanda gecənin saniyəsi yoxdur; vaxt mexanizmini yoxlayan testlər saatı özü qurur.
+const clock = (r) => { r.duration = 35_000; r.endsAt = r.startedAt + 35_000; };
 // Komissarın seçimi mafiyanın növbəsindən sonra gəlir.
 const act = (r, ps, map) => {
   const list = Object.entries(map).sort(([a], [b]) => (ps[a].role === 'detective') - (ps[b].role === 'detective'));
@@ -128,6 +130,7 @@ test('kamikadze qovulanda birini özü ilə aparır', () => {
 
 test('aparıcı hər şeyi görür, oyunçular pultu işlədə bilmir', () => {
   const { r, ps, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  clock(r);
   act(r, ps, { 0: 2 });
   const v = r.view(mod.id);
   assert.ok(v.players.every((p) => p.role));
@@ -441,6 +444,7 @@ test('hamı duelə çıxıbsa, duel vaxtından əvvəl bitmir və qərar aparıc
 
 test('aparıcı fasilədə itsə, oyun bir dəqiqədən sonra özü davam edir', () => {
   const { r, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  clock(r);
   r.tick(5000); r.pause(mod.id); r.setOnline(mod.id, false);
   r.tick(60_000); assert.ok(r.paused);
   r.tick(66_000); assert.equal(r.paused, null); assert.equal(r.phase, 'night'); assert.equal(r.endsAt - r.now, 30_000);
@@ -454,6 +458,7 @@ test('bərabərlikdən təkrarlanan duel fasilədə donub qalmır', () => {
 
 test('telefonu bir anlıq sönən mafiya növbəsini itirmir', () => {
   const { r, ps } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  clock(r);
   act(r, ps, { 2: 0, 3: 0, 4: 0 });
   r.tick(9000); r.setOnline(ps[0].id, false); r.tick(9250); assert.equal(r.endsAt, 35_000); // bir anlıqdır, heç nə dəyişmir
   r.setOnline(ps[0].id, true); r.tick(10_000); assert.equal(r.endsAt, 35_000);
@@ -479,6 +484,7 @@ test('gizli yazılan mesaj mərhələ dəyişsə hamıya getmir', () => {
 
 test('zəng gələndə oyunçu çıxarılmır: hamı adını görür, vaxt dayanır, qayıdanda davam edir', () => {
   const { r, ps, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  clock(r);
   r.tick(5000); r.setAway(ps[2].id, true); r.tick(7000); assert.equal(r.paused, null); assert.deepEqual(r.view(ps[0].id).away, []);
   r.tick(8000); assert.ok(r.view(ps[0].id).waiting); assert.deepEqual(r.view(ps[0].id).away, [ps[2].id]);
   r.tick(300_000); assert.equal(r.phase, 'night'); assert.ok(ps[2].alive && !ps[2].bot);
@@ -491,6 +497,7 @@ test('zəng gələndə oyunçu çıxarılmır: hamı adını görür, vaxt dayan
 
 test('aparıcı öz fasiləsini verəndə qayıdan oyunçu onu pozmur', () => {
   const { r, ps, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  clock(r);
   r.pause(mod.id); r.setAway(ps[2].id, true); r.tick(9000); r.setAway(ps[2].id, false); assert.ok(r.paused);
 });
 
@@ -520,6 +527,7 @@ test('4, 3 və 3 səs: üçü də duelə çıxır', () => {
 
 test('mafiya gecəsində vətəndaş və kamikadze heç kimi seçə bilmir, gecə onları gözləmir', () => {
   const { r, ps } = table(['mafia', 'citizen', 'kamikaze', 'detective', 'citizen']);
+  clock(r);
   for (const i of [1, 2]) { assert.throws(() => r.act(ps[i].id, ps[0].id), { code: 'phase' }); assert.deepEqual(r.view(ps[i].id).me.targets, []); }
   r.act(ps[0].id, ps[1].id); r.tick(20_000); assert.ok(r.endsAt - r.now <= 2500);
 });
@@ -545,4 +553,19 @@ test('kartlardan sonra birbaşa mafiya gecəsi olar, sonrakı səsvermə “biri
   r.start(mod.id); r.advance(); assert.equal(r.phase, 'wait');
   r.toNight(mod.id); assert.equal(r.phase, 'night'); assert.equal(r.day, 1);
   dawn(r); r.advance(); assert.equal(r.phase, 'day'); r.openVote(mod.id); if (r.phase === 'ballot') assert.equal(r.view(mod.id).first, false);
+});
+
+test('gecə saniyə getmir: aparıcı mafiyanın, sonra komissarın seçimini özü təsdiqləyir', () => {
+  const { r, ps, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen', 'citizen']);
+  assert.equal(r.endsAt, null); r.act(ps[0].id, ps[2].id); r.tick(600_000); assert.equal(r.phase, 'night');
+  r.setAway(ps[3].id, true); r.tick(610_000); assert.equal(r.paused, null); assert.deepEqual(r.view(mod.id).away, [ps[3].id]); // zəng gələn görünür
+  r.act(ps[0].id, ps[4].id); r.next(mod.id); assert.equal(r.phase, 'police'); assert.equal(r.endsAt, null); // təsdiqə qədər fikrini dəyişə bilər
+  r.act(ps[1].id, ps[0].id); r.tick(1_200_000); assert.equal(r.phase, 'police');
+  r.next(mod.id); assert.equal(r.phase, 'dawn'); assert.ok(!ps[4].alive && !ps[0].alive && ps[2].alive);
+});
+
+test('gecədə aparıcının bağlantısı itsə, oyun bir dəqiqədən sonra davam edir', () => {
+  const { r, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  r.tick(5000); r.setOnline(mod.id, false); r.tick(60_000); assert.equal(r.phase, 'night');
+  r.tick(66_000); assert.equal(r.phase, 'police'); assert.ok(r.endsAt);
 });

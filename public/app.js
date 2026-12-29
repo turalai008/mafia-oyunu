@@ -287,7 +287,7 @@ function lobby() {
   mount('lobby',
     h('section.room', {}, backBtn(), h('strong.code', {}, S.demo ? 'Demo otağı' : 'Otağınız açıqdır'), h('p', {}, 'Link açan birbaşa bura düşür, kod lazım deyil.'), h('.share', {}, wa, h('button.btn', { onclick: copy }, 'Linki kopyala'), url)),
     h('section.crowd', {}, h('h2', {}, 'Oyunçular'), seats),
-    h('section.panel', {}, h('h2', {}, 'Kartlar'), ...lists, auto, h('.actions', {}, bot, mix, start), hint, h('h3', {}, 'Gecə və duel nə qədər çəksin?'), tempo, tempoNote, h('h3', {}, 'Fon musiqisi'), tunes, studio(), h('label.switch', {}, h('span', {}, 'Ölənin rolu açılsın'), reveal), h('button.link', { onclick: leave }, 'Otağı bağla')),
+    h('section.panel', {}, h('h2', {}, 'Kartlar'), ...lists, auto, h('.actions', {}, bot, mix, start), hint, h('h3', {}, 'Duel nə qədər çəksin?'), tempo, tempoNote, h('h3', {}, 'Fon musiqisi'), tunes, studio(), h('label.switch', {}, h('span', {}, 'Ölənin rolu açılsın'), reveal), h('button.link', { onclick: leave }, 'Otağı bağla')),
     talk.box);
   ui = { seats, hint, wa, url, tempo, tempoNote, auto, tunes, reveal, start, bot, mix, rows: [...stage.querySelectorAll('.roles li')], ...talk };
 }
@@ -351,8 +351,8 @@ function drawLobby() {
   }
   for (const b of ui.tempo.children) b.setAttribute('aria-pressed', String(b.dataset.k === S.settings.tempo));
   ui.reveal.checked = S.settings.reveal; ui.bot.disabled = n >= 20; ui.start.disabled = ui.mix.disabled = !S.ready;
-  const [, night, duel] = TEMPOS[S.settings.tempo];
-  setText(ui.tempoNote, `Gecə seçim üçün ${night} saniyə, səsvermə üçün 60 saniyə, duel üçün ${duel} saniyə vaxt olur. Müzakirənin vaxtı yoxdur, onu siz bitirirsiniz.`);
+  const [, , duel] = TEMPOS[S.settings.tempo];
+  setText(ui.tempoNote, `Duel üçün ${duel} saniyə, səsvermə üçün 60 saniyə vaxt olur. Gecənin və müzakirənin vaxtı yoxdur, onları siz bitirirsiniz.`);
   ui.auto.hidden = S.cards === null;
   for (const i of ui.tunes.querySelectorAll('input')) i.checked = i.value === S.settings.music;
   setText(ui.mix, S.draft ? 'Kimə nə düşüb?' : 'Kartları qarışdır');
@@ -489,22 +489,31 @@ const outBtn = () => h('button.btn', { onclick: () => { snd.wake(); snd.play('ta
 const toNight = (label = 'Gecəyə keç') => h('button.btn', { onclick: () => { snd.wake(); const { phase } = S; if (!['ballot', 'duel'].includes(phase) || confirm('Səslər sayılmayacaq və bu gün heç kim getməyəcək. Gecəyə keçirsiniz?')) send({ t: 'night', phase }); } }, label);
 // Kamikadzenin düyməsi yalnız onun telefonundadır.
 const blastBtn = () => h('button.btn.blastbtn', { onclick: () => { snd.wake(); if (confirm('Özünüzü partladırsınız? Oyundan çıxacaqsınız və bir nəfəri özünüzlə aparacaqsınız.')) { closeOverlay(); send({ t: 'blast' }); } } }, 'Özünü partlat');
-const END = 'Vaxtı bitir', NEXT = { reveal: END, wait: 'Birinci gecəni başlat', night: END, police: END, dawn: 'Müzakirəyə keç', ballot: END, duel: END, verdict: 'Davam et', revenge: 'Davam et' };
+// Gecə aparıcıya: indi kim seçir, nə seçib və səslə nə demək lazımdır.
+const picks = () => S.players.filter((p) => p.alive && S.me.pack[p.id] && (S.phase === 'police' ? p.role === 'detective' : ROLE[p.role].team === 'mafia'));
+function script() {
+  const nm = (id) => S.players.find((p) => p.id === id).name, done = picks(), said = done.map((p) => `${p.name} → ${nm(S.me.pack[p.id])}`).join(', ');
+  if (S.phase === 'police') return done.length ? `${said}. Deyin: “Komissar gözünü yumsun, hamı gözünü açsın”, sonra təsdiqləyin.` : S.players.some((p) => p.alive && p.role === 'detective') ? 'Deyin: “Mafiya gözünü yumsun. Komissar gözünü açsın və telefonda birini seçsin.”' : 'Komissar oyunda yoxdur. Bilinməsin deyə yenə deyin: “Komissar gözünü açsın”, bir az gözləyib davam edin.';
+  const all = S.players.filter((p) => p.alive && ROLE[p.role].team === 'mafia').length, split = new Set(done.map((p) => S.me.pack[p.id])).size > 1;
+  if (!done.length) return 'Deyin: “Hamı gözünü yumsun. Mafiya gözünü açsın və telefonda birini seçsin.”';
+  return `${said}. ${done.length < all ? `Seçdi: ${done.length} / ${all}.` : split ? 'Fərqli adamlar seçiblər, razılaşsınlar.' : 'Hamısı seçdi, təsdiqləyin.'}`;
+}
+const END = 'Vaxtı bitir', NEXT = { reveal: END, wait: 'Birinci gecəni başlat', night: 'Təsdiqlə, komissara keç', police: 'Təsdiqlə, səhər açılsın', dawn: 'Müzakirəyə keç', ballot: END, duel: END, verdict: 'Davam et', revenge: 'Davam et' };
 function drawTable() {
   const { phase, me } = S, police = phase === 'police', night = police || phase === 'night', first = S.first, duel = phase === 'duel', ballot = phase === 'ballot', day = phase === 'day', voting = duel || ballot || day, mod = me.mod, revenge = phase === 'revenge', pick = night || revenge;
   const by = Object.fromEntries(S.players.map((p) => [p.id, p])), myTurn = revenge && S.avenger === me.id, inDuel = duel && S.duel.includes(me.id), canVote = me.canVote, mine = voting ? by[me.id]?.voted : pick ? me.target : null;
   setText(ui.when, night ? `${ord(S.day)} gecə` : duel ? 'Duel' : first ? '1-ci gecə' : ballot ? 'Səsvermə' : revenge ? 'Son partlayış' : S.day ? `${ord(S.day)} gün` : 'Kartlar paylandı');
   const r = ROLE[me.role];
-  setText(ui.ask, mod ? { reveal: 'Hər kəs kartını görür', wait: 'Hər şey hazırdır', night: 'Mafiya oyaqdır', police: 'Komissarın növbəsidir', dawn: 'Səhər açıldı', day: 'Kim kimdən şübhələnir?', ballot: first ? 'Kim kimdən şübhələnir?' : 'Səsvermə gedir', duel: 'Duel gedir', verdict: 'Qərar verildi', revenge: 'Kamikadze hədəf seçir' }[phase]
+  setText(ui.ask, mod ? { reveal: 'Hər kəs kartını görür', wait: 'Hər şey hazırdır', night: 'Mafiyanın növbəsidir', police: 'Komissarın növbəsidir', dawn: 'Səhər açıldı', day: 'Kim kimdən şübhələnir?', ballot: first ? 'Kim kimdən şübhələnir?' : 'Səsvermə gedir', duel: 'Duel gedir', verdict: 'Qərar verildi', revenge: 'Kamikadze hədəf seçir' }[phase]
     : revenge ? (myTurn ? 'Kimi özünüzlə aparırsınız?' : S.self ? 'Kamikadze özünü partladır!' : 'Kamikadze tək getmir') : me.watch ? 'Siz izləyirsiniz' : !me.alive ? 'Siz artıq kölgəsiniz' : phase === 'wait' ? 'Kartınızı yadda saxlayın' : police && me.role !== 'detective' ? 'Komissar hədəfini seçir' : night && !police && me.role === 'detective' ? 'Növbəniz mafiyadan sonradır' : night && !me.targets.length ? 'Siz yatırsınız' : night ? r.ask : inDuel ? 'Siz dueldəsiniz' : duel ? 'Hansı getməlidir?' : first ? 'Kimdən şübhələnirsiniz?' : ballot ? 'Duelə kim çıxsın?' : 'Kim yalan danışır?');
-  setText(ui.sub, mod ? (S.waiting ? 'Vaxt dayanıb. Gözləmək istəmirsinizsə, onsuz davam edin.' : S.paused ? 'Oyun fasilədədir.' : day ? (leading() ? `Duelə gedir: ${leading()}` : 'Oyunçular şübhələndikləri adamın şəklinə toxunur, səslər burada görünür. + ilə öz qeydinizi yaza bilərsiniz.') : ballot ? (leading() ? `Duelə gedir: ${leading()}` : 'Ən çox səs alan və ondan bir səs geri qalan duelə çıxacaq. Bərabər olanların hamısı çıxır.') : phase === 'night' ? 'Mafiya kimi vuracağını seçir. Vaxtı bitirəndə növbə komissara keçir.' : police ? 'Komissar bir nəfəri vurur. Vaxtı bitirəndə səhər açılır.' : duel ? 'Kimin kimə səs verdiyini hamı görür.' : revenge && me.targets.length ? (me.target ? `${by[S.avenger].name} özü ilə ${by[me.target].name} adlı oyunçunu aparır. Düzdürsə, təsdiqləyin.` : `${by[S.avenger].name} kimi deyirsə, onun şəklinə toxunun. Öz telefonundan da seçə bilər.`) : 'Bütün rolları yalnız siz görürsünüz. Ekranı oyunçulara göstərməyin.')
+  setText(ui.sub, mod ? (S.waiting ? 'Vaxt dayanıb. Gözləmək istəmirsinizsə, onsuz davam edin.' : S.paused ? 'Oyun fasilədədir.' : day ? (leading() ? `Duelə gedir: ${leading()}` : 'Oyunçular şübhələndikləri adamın şəklinə toxunur, səslər burada görünür. + ilə öz qeydinizi yaza bilərsiniz.') : ballot ? (leading() ? `Duelə gedir: ${leading()}` : 'Ən çox səs alan və ondan bir səs geri qalan duelə çıxacaq. Bərabər olanların hamısı çıxır.') : night ? script() : duel ? 'Kimin kimə səs verdiyini hamı görür.' : revenge && me.targets.length ? (me.target ? `${by[S.avenger].name} özü ilə ${by[me.target].name} adlı oyunçunu aparır. Düzdürsə, təsdiqləyin.` : `${by[S.avenger].name} kimi deyirsə, onun şəklinə toxunun. Öz telefonundan da seçə bilər.`) : 'Bütün rolları yalnız siz görürsünüz. Ekranı oyunçulara göstərməyin.')
     : S.waiting ? 'Vaxt dayanıb, qayıdan kimi davam edəcəyik.' : S.paused ? 'Aparıcı fasilə elan etdi.' : myTurn ? (me.target ? `Seçiminiz: ${by[me.target].name}. Aparıcı təsdiqləyənədək dəyişə bilərsiniz.` : 'Şəklə toxunun və ya adını aparıcıya deyin.') : revenge ? 'İndi bir nəfəri də özü ilə aparacaq.'
     : me.watch ? 'Kartları yalnız oyunun sonunda görəcəksiniz. Növbəti oyunda masaya oturursunuz.'
     : !me.alive ? 'İzləyin və ruhlarla söhbət edin, dirilər sizi eşitmir.'
     : phase === 'wait' ? 'Gecəni aparıcı başladacaq. Karta yenidən baxmaq üçün yuxarıdakı karta toxunun.'
     : police && me.role !== 'detective' ? 'Bir azdan səhər açılacaq.' : night && !police && me.role === 'detective' ? 'Mafiya seçimini bitirəndən sonra siz vuracaqsınız.'
     : night && !me.targets.length ? 'Gecə yalnız mafiya oyaqdır. Səhəri gözləyin.'
-    : night ? (me.target ? `Seçiminiz: ${by[me.target].name}. Vaxt bitənədək dəyişə bilərsiniz.` : ['mafia', 'don'].includes(me.role) ? 'Şəklə toxunun. Aşağıda yoldaşlarınızla yazışın, başqa heç kim görmür.' : 'Portretə toxunun.')
+    : night ? (me.target ? `Seçiminiz: ${by[me.target].name}. ${S.duration ? 'Vaxt bitənədək' : 'Aparıcı təsdiqləyənədək'} dəyişə bilərsiniz.` : ['mafia', 'don'].includes(me.role) ? 'Şəklə toxunun. Aşağıda yoldaşlarınızla yazışın, başqa heç kim görmür.' : 'Portretə toxunun.')
     : inDuel ? 'Özünüzü müdafiə edin. Qalanlar sizlərdən birinə səs verir.'
     : duel ? (mine ? `Seçiminiz: ${by[mine].name}. Vaxt bitənədək dəyişə bilərsiniz.` : 'Getməli olanın şəklinə toxunun. Yalnız birinə səs verə bilərsiniz.') : ballot ? (mine ? `Səsiniz: ${by[mine].name}. Vaxt bitənədək dəyişə bilərsiniz.` : 'Şübhələndiyinizin şəklinə toxunun. Ən çox səs alanlar duelə çıxacaq.') : mine ? `“${by[mine].name} duelə çıxsın” dediniz. Dəyişmək üçün başqa şəklə toxunun, geri götürmək üçün yenə ona.` : 'Kimdən şübhələnirsinizsə, şəklinə toxunun: duelə çıxsın. Ən çox səs alanlar çıxacaq. Kimin kimə səs verdiyini hamı görür.');
   const lost = lostNames();
@@ -547,8 +556,8 @@ function drawTable() {
   const voters = voting ? S.players.filter((p) => p.voter) : [], cast = voting ? `Səs verdi: ${voters.filter((p) => p.cast).length} / ${voters.length}` : '';
   let k = '', el = [];
   if (mod) {
-    k = `m${phase}${S.paused}${S.waiting}${cast}${revenge && !!me.target}`;
-    el = day ? [toNight(), outBtn(), h('button.btn', { onclick: () => { snd.wake(); snd.play('tap'); pickDuel(); } }, 'Duelə özüm seçim'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'ballot' }); } }, 'Səsverməyə keç'), h('p.cast', {}, cast)] : [S.duration > 0 && h('button.btn', { onclick: () => send({ t: 'pause' }) }, S.waiting ? 'Onsuz davam et' : S.paused ? 'Davam etdir' : 'Fasilə'), voting && toNight(), voting && outBtn(), phase === 'wait' && toNight('Birbaşa mafiya gecəsi'), phase === 'wait' && h('button.btn', { onclick: () => { snd.play('flip'); wantDraft = true; send({ t: 'shuffle' }); } }, 'Yenidən qarışdır'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'next', phase: S.phase }); } }, revenge && me.targets.length ? (me.target ? 'Təsdiqlə, oyundan getsin' : 'Heç kimi aparmasın') : NEXT[phase]), voting && h('p.cast', {}, cast)].filter(Boolean);
+    k = `m${phase}${S.paused}${S.waiting}${cast}${revenge && !!me.target}${night && picks().length}`;
+    el = day ? [toNight(), outBtn(), h('button.btn', { onclick: () => { snd.wake(); snd.play('tap'); pickDuel(); } }, 'Duelə özüm seçim'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'ballot' }); } }, 'Səsverməyə keç'), h('p.cast', {}, cast)] : [S.duration > 0 && h('button.btn', { onclick: () => send({ t: 'pause' }) }, S.waiting ? 'Onsuz davam et' : S.paused ? 'Davam etdir' : 'Fasilə'), voting && toNight(), voting && outBtn(), phase === 'wait' && toNight('Birbaşa mafiya gecəsi'), phase === 'wait' && h('button.btn', { onclick: () => { snd.play('flip'); wantDraft = true; send({ t: 'shuffle' }); } }, 'Yenidən qarışdır'), h('button.btn.main', { onclick: () => { snd.wake(); const p = S.phase; if (dark() && !picks().length && !confirm(p === 'night' ? 'Mafiya hələ heç kimi seçməyib. Seçimsiz davam edirsiniz?' : 'Komissar hələ heç kimi seçməyib. Seçimsiz səhər açılsın?')) return; send({ t: 'next', phase: p }); } }, night && !picks().length ? 'Seçimsiz davam et' : revenge && me.targets.length ? (me.target ? 'Təsdiqlə, oyundan getsin' : 'Heç kimi aparmasın') : NEXT[phase]), voting && h('p.cast', {}, cast)].filter(Boolean);
   } else { k = cast + me.blast; el = [me.blast && blastBtn(), voting && h('p.cast', {}, cast)].filter(Boolean); }
   if (ui.act.dataset.k !== k) { ui.act.dataset.k = k; ui.act.replaceChildren(...el); }
 }

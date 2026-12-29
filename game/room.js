@@ -286,6 +286,8 @@ export class Room {
     // Kamikadze hədəfini səslə də deyə bilər: aparıcı işarələyib təsdiqləyənə qədər vaxt getmir.
     if (phase === 'revenge' && this.mod?.online) this.duration = 0;
     if (phase === 'verdict' && this.event.kind === 'revenge' && (this.event.took || this.event.self)) this.duration += 4000; // bomba 3-2-1 sayır, qəzeti oxumağa da vaxt qalsın
+    // Gecəni aparıcı aparır: “gözünü aç, seç, gözünü yum” deyib özü təsdiqləyir, saniyə getmir. O yoxdursa, vaxtla gedir.
+    if (['night', 'police'].includes(phase) && this.mod?.online && this.demo !== 'player') this.duration = 0;
     if (phase === 'dawn') this.duration += this.event.deaths.length * 2500; // gülləbaran bitsin, qəzet də oxunsun
     this.endsAt = this.duration ? this.now + this.duration : null;
     if (phase === 'night') { this.actions = {}; this.day++; }
@@ -474,7 +476,7 @@ export class Room {
     if (phase === 'night') this.day--; // eyni gecə davam edir
     this.enter(phase);
     Object.assign(this, rest, { actions: live(rest.actions), votes: live(rest.votes), marks: live(rest.marks) });
-    if (left !== null) this.endsAt = this.now + Math.min(this.duration, Math.max(10_000, left));
+    if (left !== null && this.duration) this.endsAt = this.now + Math.min(this.duration, Math.max(10_000, left));
     if (phase === 'police' && !this.policed) this.advance(); // komissarı özü ilə apardı
   }
 

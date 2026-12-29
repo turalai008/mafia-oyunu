@@ -21,6 +21,7 @@ Terminalda iki ünvan görünəcək: biri bu kompüter, biri eyni Wi-Fi-dakı te
 4. “Kartları qarışdır” kimə nə düşdüyünü yalnız aparıcıya göstərir, istədiyi qədər yenidən qarışdıra bilər. Sonra kartlar paylanır: 10 saniyəlik səhnədə kart fırlanır, 5-ci saniyədə açılır.
 5. Birinci gecə heç kim vurulmur: hamı 60 saniyə ərzində şübhələndiyini seçir, sonra duel olur. Sonra dövrə: gecə → səhər qəzeti → canlı müzakirə → səsvermə → duel → elan.
    - Gecə iki növbədir: əvvəl mafiya bir nəfəri vurur (gizli söhbətdə yazışırlar), sonra komissar vurur. Mafiyadırsa gedir. Kamikadzedirsə, partlayır və birini özü ilə aparır. Başqa şəhər tərəfindəndirsə oyunda qalır, komissara “vətəndaşdır” yazılır, qəzet isə ad çəkmədən komissarın səhv vurduğunu, güllənin yan keçdiyini yazır. Vətəndaş və kamikadze gecə heç kimi seçmir. Vurulanın qəzetdəki şəkli gülləbaran olunur.
+   - Gecənin saniyəsi yoxdur: aparıcı ekranında yazılanı səslə deyir (“mafiya gözünü açsın”), seçimi görür və təsdiqləyir, sonra komissarın növbəsi gəlir. Aparıcının bağlantısı yoxdursa və ya oyunçu demosunda gecə vaxtla gedir.
    - Müzakirədə vaxt məhdudiyyəti yoxdur. Oyunçu şübhələndiyinin şəklinə toxunur, bu onun səsidir, kimin kimə səs verdiyini hamı görür. “Səsverməyə keç” 60 saniyəni başladır. Aparıcı istənilən vaxt, hətta səhər qəzetindən və kart paylanandan sonra da müzakirəsiz mafiya gecəsinə keçə bilər.
    - Duelə ən çox səs alan, ondan bir səs az alan və bərabər olanların hamısı çıxır. İkinci yer daha geridədirsə, yenə o çıxır.
    - Aparıcının “Vaxtı bitir” düyməsi hər vaxtlı mərhələni dərhal bitirir. “Duelə özüm seçim”, “Oyundan çıxar” və “Gecəyə keç” də var.
@@ -32,7 +33,7 @@ Yüklənən şəkillər yalnız serverin yaddaşında saxlanır və otaq bağlan
 
 ## Bağlantı kəsiləndə
 
-- Zəng gələn və ya telefonu sönən oyunçu oyundan çıxarılmır. Bir neçə saniyədən sonra hamı “Rauf oyunda yoxdur. Geri dönsün, davam edəcəyik” yazısını görür, gecə, səsvermə və duel vaxtı dayanır. Qayıdanda oyun özü davam edir. Aparıcı gözləmək istəmirsə, “Onsuz davam et” basır.
+- Zəng gələn və ya telefonu sönən oyunçu oyundan çıxarılmır. Bir neçə saniyədən sonra hamı “Rauf oyunda yoxdur. Geri dönsün, davam edəcəyik” yazısını görür, səsvermə və duel vaxtı dayanır. Qayıdanda oyun özü davam edir. Aparıcı gözləmək istəmirsə, “Onsuz davam et” basır.
 - Oyun vaxtı telefonların ekranı sönmür.
 - Gec gələn “İzləyici kimi bax” seçir: kartları görmür, səs vermir, yeni oyunda masaya oturur.
 - Brauzerini və ya telefonunu dəyişən oyunçu linki yenidən açır, boş yerlərdən öz adına toxunur və aparıcı “Burax” basanda yerinə qayıdır.
