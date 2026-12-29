@@ -13,7 +13,7 @@ export function wake() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); let b = 0;
   for (let i = 0; i < d.length; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 3 + (Math.random() * 2 - 1) * 0.12; }
-  applyMood();
+  applyMood(); load('lose').catch(() => {});
 }
 
 // ── Fon musiqisi ───────────────────────────────────────────────
@@ -23,7 +23,7 @@ let theme = 'theme';
 const MOOD = { home: 0.6, intro: 0.8, lobby: 0.4, reveal: 0, wait: 0.4, night: 0.65, police: 0.65, dawn: 0.35, day: 0.14, ballot: 0.4, duel: 0.7, verdict: 0.35, revenge: 0.6, end: 0.45 };
 const files = {}, bufs = {};
 const grab = (n) => (files[n] ??= fetch(`audio/${n}.m4a`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
-grab('intro');
+grab('intro'); grab('lose');
 fetch('music').then((r) => (r.ok ? r.text() : 'theme')).catch(() => 'theme').then((n) => { if (!chosen) setTheme(n); grab(theme); });
 const load = async (n) => { if (bufs[n]) return bufs[n]; const raw = await grab(n); if (!raw) return null; return (bufs[n] ??= await ctx.decodeAudioData(raw.slice(0))); };
 let mood = 'home', track = null, wanted = null, skew = 0;
@@ -61,7 +61,7 @@ async function startTrack(name, keep = false) {
   src.connect(g).connect(musicBus);
   src.start(t, 0.3 + ((Date.now() + skew) / 1000 + 0.05) % L);
   track = { name, src, g };
-  for (const k of Object.keys(bufs)) if (![name, theme, 'duel', 'intro'].includes(k)) delete bufs[k]; // telefonun yaddaşı dolmasın
+  for (const k of Object.keys(bufs)) if (![name, theme, 'duel', 'intro', 'lose'].includes(k)) delete bufs[k]; // telefonun yaddaşı dolmasın
   grab('duel');
 }
 
@@ -265,17 +265,15 @@ export function guns(times, wide = false) {
   if (wide) note(times[0] + 0.06, 0.75, 0.16, 'sine', 2600, 620);
   const end = Math.max(...times) + 0.6, g = duck.gain; g.cancelScheduledValues(0); g.setValueAtTime(UNDER_GUNS, t); g.setValueAtTime(UNDER_GUNS, t + end); g.linearRampToValueAtTime(1, t + end + 1.4);
 }
-// “Vuh, vuhhh”: havanı yaran iki ağır nəfəs, ikincisi uzun.
-function whoosh(at, len, vol) {
-  const t = ctx.currentTime + at, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), top = t + len * 0.35;
-  s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 1.6;
-  f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(950, top); f.frequency.exponentialRampToValueAtTime(220, t + len);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, top); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len + 0.05);
-  tone(170, at + len * 0.12, len * 0.85, 0.22, 'triangle', 62);
+// Vətəndaş vurulanda uduzma trubası (public/audio/lose.m4a, studio/lose.mjs yazır). at: neçə saniyə sonra. O çalınanda da fon 70%-dir.
+export async function lose(at = 0) {
+  if (!ctx || muted || document.hidden) return;
+  const due = ctx.currentTime + at, buf = await load('lose').catch(() => null); if (!buf) return;
+  const s = ctx.createBufferSource(), v = ctx.createGain(), now = ctx.currentTime, t = Math.max(now, due), g = duck.gain;
+  s.buffer = buf; v.gain.value = 0.8; s.connect(v).connect(master); s.start(t);
+  g.cancelScheduledValues(0); g.setValueAtTime(UNDER_GUNS, now); g.setValueAtTime(UNDER_GUNS, t + buf.duration); g.linearRampToValueAtTime(1, t + buf.duration + 1.4);
 }
 const FX = {
-  vuh() { whoosh(0.05, 0.36, 2.6); whoosh(0.46, 0.95, 3.2); },
   boom, fuse,
   tap: () => tone(520, 0, 0.06, 0.05, 'triangle'),
   flip: () => { hiss(0, 0.28, 0.9, 900, 0.8, 3200); tone(90, 0.24, 0.16, 0.25); },

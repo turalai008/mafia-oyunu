@@ -34,6 +34,7 @@ Yüklənən şəkillər yalnız serverin yaddaşında saxlanır və otaq bağlan
 ## Bağlantı kəsiləndə
 
 - Zəng gələn və ya telefonu sönən oyunçu oyundan çıxarılmır. Bir neçə saniyədən sonra hamı “Rauf oyunda yoxdur. Geri dönsün, davam edəcəyik” yazısını görür, səsvermə və duel vaxtı dayanır. Qayıdanda oyun özü davam edir. Aparıcı gözləmək istəmirsə, “Onsuz davam et” basır.
+- Vətəndaş kimin gülləsinə tuş gəlsə də, uduzma trubası çalınır (`public/audio/lose.m4a`), o vaxt fon musiqisi 70%-dir.
 - İştirakçı ekranı bağlayıb açanda musiqi qayıtmır, yalnız effektlər qalır. Səs düyməsini söndürüb yandıranda qayıdır. Aparıcıda musiqi kəsilmir.
 - Oyun vaxtı telefonların ekranı sönmür.
 - Gec gələn “İzləyici kimi bax” seçir: kartları görmür, səs vermir, yeni oyunda masaya oturur.

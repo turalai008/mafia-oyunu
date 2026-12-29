@@ -699,10 +699,10 @@ function gunfire() {
   const last = shots.at(-1).at, gun = h('i.tommy', { 'aria-hidden': 'true' });
   gun.innerHTML = '<svg viewBox="0 0 320 130"><g fill="#0b0806" stroke="#6b5231" stroke-width="1.5"><path d="M2 58l66-10 22 2v22l-20 4L10 96z"/><path d="M88 46h112v25H88z"/><path d="M200 51h50v14h-50z"/><path d="M250 54h54v8h-54zM300 50h12v16h-12z"/><path d="M104 71l-10 38 17 3 12-41zM206 65l-4 25 13 2 6-27z"/><circle cx="160" cy="83" r="24"/><circle cx="160" cy="83" r="9"/><path d="M196 40h5v8h-5zM304 44h4v8h-4z"/></g></svg><b></b>';
   const hit = (s) => { s.f.append(hole(s.x, s.y, s.s)); };
-  if (calm) { shots.forEach(hit); snd.play('death'); return; }
-  // Vətəndaş vurulanda güllədən əvvəl “vuh, vuhhh”. Rollar gizlidirsə, hər qurbanda eyni səslənir ki, rol bilinməsin.
-  const { mob } = S.event, vuh = S.settings.reveal ? mob && S.players.find((p) => p.id === mob).role === 'citizen' : true;
-  box.append(gun); snd.guns(shots.map((s) => s.at / 1000)); if (vuh) snd.play('vuh');
+  // Vətəndaşı kim vurursa vursun, gülləbaran bitən an uduzma trubası çalınır. Rollar gizlidirsə, hər qurbanda səslənir ki, səsdən rol bilinməsin.
+  const lost = !S.settings.reveal || S.event.miss || S.event.deaths.some((id) => S.players.find((p) => p.id === id).role === 'citizen');
+  if (calm) { shots.forEach(hit); if (lost) snd.lose(); else snd.play('death'); return; }
+  box.append(gun); snd.guns(shots.map((s) => s.at / 1000)); if (lost) snd.lose(last / 1000 + 0.2);
   for (const s of shots) setTimeout(() => {
     if (!s.f.isConnected) return;
     hit(s); gun.classList.toggle('jolt'); vibrate(28);
@@ -711,7 +711,7 @@ function gunfire() {
     const chips = Array.from({ length: 4 }, () => h('i.chip', { style: `left:${s.x}%;top:${s.y}%;--x:${(Math.random() * 120 - 60) | 0}px;--y:${(Math.random() * 90 + 20) | 0}px` }));
     s.f.append(...chips); setTimeout(() => chips.forEach((c) => c.remove()), 600);
   }, s.at);
-  setTimeout(() => { if (gun.isConnected) { gun.classList.add('away'); snd.play('death'); setTimeout(() => gun.remove(), 600); } }, last + 450);
+  setTimeout(() => { if (gun.isConnected) { gun.classList.add('away'); if (!lost) snd.play('death'); setTimeout(() => gun.remove(), 600); } }, last + 450);
 }
 const lostNames = () => [...S.away.map((id) => S.players.find((p) => p.id === id)?.name), S.mod?.away && !S.me.mod && `Aparıcı ${S.mod.name}`].filter(Boolean);
 // Oyunun sonu: gecə-gündüz nə baş verib, kim kimi seçib, kim kimə səs verib.
@@ -793,7 +793,7 @@ function update(old) {
       else if (S.phase === 'dawn' || S.phase === 'verdict') {
         const hit = S.event.deaths?.length || S.event.out;
         const boom = S.event.kind === 'revenge' && (S.event.took || S.event.self);
-        paper(); if (boom) explode(); else if (S.event.kind === 'dawn' && S.event.deaths.length) gunfire(); else { snd.play(hit ? 'death' : 'dawn'); if (S.event.miss) snd.guns([0.9], true); }
+        paper(); if (boom) explode(); else if (S.event.kind === 'dawn' && S.event.deaths.length) gunfire(); else if (S.event.miss) { snd.guns([0.1], true); snd.lose(0.45); } else snd.play(hit ? 'death' : 'dawn');
         if (hit === S.me.id || S.event.deaths?.includes(S.me.id)) vibrate([80, 60, 200]);
       } else { closeOverlay(); snd.play({ night: 'night', police: 'vote', duel: 'duel', ballot: 'vote', revenge: 'vote' }[S.phase] ?? 'tap'); }
     }
@@ -825,5 +825,8 @@ sound.append(h('i'), h('i'), h('i'));
 sound.addEventListener('click', () => { snd.toggle(); drawSound(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && (cardOpen || overlay.classList.contains('rules'))) closeOverlay(); });
 addEventListener('pointerdown', () => snd.wake()); // iOS səsi hər fasilədən sonra yenidən oyatmağı tələb edir
+// Bəzi telefonlar kilidlənəndə xəbər vermir: saat 4 saniyədən çox “yatıbsa”, ekran bağlı olub.
+let beat = Date.now();
+setInterval(() => { const n = Date.now(); if (n - beat > 4000 && S && !S.me.mod) snd.still(); beat = n; }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws?.readyState === 3 && !ws.stop) connect(); if (!S?.me.mod) { if (S && document.hidden) snd.still(); snd.sleep(document.hidden); if (S) send({ t: 'away', v: document.hidden }); } }); // zəng gəldi: masa bilsin
 drawSound(); home(); if (!seat()) intro(); connect();
