@@ -172,11 +172,12 @@ const rights = () => h('p.rights', {}, RIGHTS);
 // Müəllifin səhifələri. url boşdursa, nişan görünmür.
 const SOCIAL = [
   ['Instagram', 'Turkoai008', 'https://www.instagram.com/turkoai008/', '<rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/>'],
+  ['TikTok', 'turkoai', 'https://www.tiktok.com/@turkoai', '<path d="M13.5 3v12.2a3.9 3.9 0 1 1-3.9-3.9M13.5 3c.3 2.9 2.4 5 5.3 5.2"/>'],
   ['YouTube', 'Turkoai008', '', '<rect x="2" y="5" width="20" height="14" rx="4.2"/><path d="M10 9l5.2 3-5.2 3z" fill="currentColor"/>'],
 ];
 const social = () => h('nav.social', { 'aria-label': 'Bizi izləyin' }, SOCIAL.filter((x) => x[2]).map(([site, name, href, art]) => {
   const a = h('a', { href, target: '_blank', rel: 'noopener', 'aria-label': `${site}: ${name}` });
-  a.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">${art}</svg>`; a.append(h('span', {}, name)); return a;
+  a.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art}</svg>`; a.append(h('span', {}, name)); return a;
 }));
 // Dəvət linki oyunçunu birbaşa açıq otağa aparır, kod soruşulmur.
 const guest = () => { const q = new URLSearchParams(location.search); return q.has('oyuncu') || q.has('r'); };
