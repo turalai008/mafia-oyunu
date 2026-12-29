@@ -169,6 +169,15 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 function mount(name, ...kids) { screen = name; ui = {}; stage.className = name; stage.replaceChildren(...kids); stage.scrollTop = 0; }
 const RIGHTS = 'Tural AI 2027. Bütün hüquqlar qorunur.';
 const rights = () => h('p.rights', {}, RIGHTS);
+// Müəllifin səhifələri. url boşdursa, nişan görünmür.
+const SOCIAL = [
+  ['Instagram', 'Turkoai008', 'https://www.instagram.com/turkoai008/', '<rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/>'],
+  ['YouTube', 'Turkoai008', '', '<rect x="2" y="5" width="20" height="14" rx="4.2"/><path d="M10 9l5.2 3-5.2 3z" fill="currentColor"/>'],
+];
+const social = () => h('nav.social', { 'aria-label': 'Bizi izləyin' }, SOCIAL.filter((x) => x[2]).map(([site, name, href, art]) => {
+  const a = h('a', { href, target: '_blank', rel: 'noopener', 'aria-label': `${site}: ${name}` });
+  a.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">${art}</svg>`; a.append(h('span', {}, name)); return a;
+}));
 // Dəvət linki oyunçunu birbaşa açıq otağa aparır, kod soruşulmur.
 const guest = () => { const q = new URLSearchParams(location.search); return q.has('oyuncu') || q.has('r'); };
 function home() {
@@ -198,7 +207,7 @@ function home() {
         !code && h('button.link', { type: 'button', onclick: demo }, 'Demo oyun'),
         last && Date.now() - last.at < 72e5 && !seat() && h('button.btn.return', { type: 'button', onclick: () => { snd.wake(); send({ t: 'resume', code: last.code, token: last.token }); } }, 'Otağıma qayıt'),
         h('button.link', { type: 'button', onclick: rules }, 'Oyun qaydaları')),
-      rights()));
+      social(), rights()));
 }
 
 // ── Demo: heç kimi çağırmadan oyunu hər iki tərəfdən yoxlamaq ───
@@ -593,7 +602,7 @@ function chatBox(placeholder) {
   const log = h('.log', { role: 'log', 'aria-live': 'polite' }), input = h('input', { id: 'say', maxlength: 240, placeholder, autocomplete: 'off', enterkeyhint: 'send', 'aria-label': 'Mesaj' });
   const form = h('form.say', { onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { snd.wake(); send({ t: 'say', text: t, ch: S.me.channel }); input.value = ''; } } }, input, h('button.send', { 'aria-label': 'Göndər' }, '➤'));
   const quiet = h('p.quiet', { hidden: true });
-  return { box: h('aside.chat', {}, h('h3.ch'), log, quiet, form, rights()), log, input, form, quiet };
+  return { box: h('aside.chat', {}, h('h3.ch'), log, quiet, form, social(), rights()), log, input, form, quiet };
 }
 const CH = { all: 'Masa', mafia: 'Mafiyanın gizli söhbəti', ghost: 'Ruhların söhbəti' };
 function drawChat() {
