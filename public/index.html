@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<title>MAFIA: Gecənin Sirləri</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="description" content="Dostlarınızla real vaxtda oynanan sosial deduksiya oyunu. Gecə mafiya oyaqdır.">
+<meta name="theme-color" content="#0a0706">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="fonts/playfair-display-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="is-night" data-phase="home">
+<div id="sky" aria-hidden="true">
+  <div class="shot night"></div><div class="shot dawn"></div>
+  <canvas id="rain"></canvas><div class="shade"></div><div class="grain"></div>
+</div>
+<main id="stage"></main>
+<div id="overlay"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<button id="sound" class="round" aria-label="Səsi aç və ya bağla"></button>
+<div id="offline" hidden>Bağlantı kəsildi, yenidən qoşulur…</div>
+<noscript>Oyun üçün JavaScript lazımdır.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

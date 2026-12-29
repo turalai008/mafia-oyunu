@@ -1,0 +1,14 @@
+{
+  "name": "mafia-gecenin-sirleri",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MAFIA: Gecənin Sirləri — real vaxt rejimində multiplayer sosial deduksiya oyunu",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "studio": "node studio/server.js"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

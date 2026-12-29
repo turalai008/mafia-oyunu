@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+.claude/
+.music
+*.log
+voice/
+Mafya gecenin sirleri.m4a
+Partlayis numunesi.html
