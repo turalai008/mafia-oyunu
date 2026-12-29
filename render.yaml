@@ -9,3 +9,6 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     autoDeployTrigger: commit
+    envVars:
+      - key: SAVE_KEY # gedən oyunun surətini şifrələyir, Render özü yaradır
+        generateValue: true

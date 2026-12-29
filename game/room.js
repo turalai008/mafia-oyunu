@@ -57,6 +57,18 @@ export class Room {
     for (const p of this.players) this.clean(p);
   }
 
+  // Server yenidən başlayıb: oyun saxlanmış surətdən davam edir. Hamı qayıdana qədər vaxt dayanır.
+  restore(data, now) {
+    const gap = now - data.now;
+    Object.assign(this, data, { now, restored: true });
+    for (const k of ['endsAt', 'startedAt', 'full']) if (this[k]) this[k] += gap;
+    if (this.paused) this.paused.at += gap;
+    for (const p of this.players) if (p.wake) p.wake += gap;
+    for (const p of this.members) Object.assign(p, { online: false, hidden: false, offlineAt: now, uploads: 0 }, p.watch ? null : { goneAt: now - AWAY });
+    if (this.endsAt !== null && !this.paused && this.missing.length) { this.pauseAt(); this.paused.auto = true; }
+    this.touch();
+  }
+
   clean(p) {
     Object.assign(p, { role: null, alive: true, notes: [], lastTarget: null, selfHealed: false, hunches: [], mind: null });
   }
@@ -729,7 +741,7 @@ export class Room {
       : revenge && this.actions[this.avenger] ? [this.get(this.avenger)] : [];
     const targets = night && !mod && this.acts(me) ? this.players.filter((t) => this.canTarget(me, t)) : revenge && (mod || id === this.avenger) ? this.alive : [];
     return {
-      code: this.code, phase: this.phase, day: this.day,
+      code: this.code, phase: this.phase, day: this.day, restored: !!this.restored,
       demo: this.demo ?? null, draft: mod ? this.draft : null,
       mod: this.mod && { name: this.mod.name, online: this.mod.online || this.demo === 'player', away: this.demo !== 'player' && this.gone(this.mod) },
       away: this.missing.map((p) => p.id), waiting: !!this.paused?.auto, watchers: this.watchers.filter((w) => w.online).map((w) => w.name),

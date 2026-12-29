@@ -79,21 +79,46 @@ function picker(id, selfie, w, hgt, done) {
 }
 function setPhoto(d) { profile.photo = d; store.set('me', profile); if (S && !S.me.mod) upload('me', d); }
 function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (['create', 'join'].includes(m.t)) queue = m; }
-function dropSeat() { awake(false); store.del('seat', sessionStorage); if (!S?.demo) store.del('last'); S = null; chat = []; asks.replaceChildren(); document.body.classList.remove('is-mod'); closeOverlay(); home(); }
+// ── Server yenidən başlayanda oyunun bərpası ──────────────────
+// Surət şifrəlidir və aparıcının brauzerində durur. Oyunçular aparıcının surəti qaytarmasını gözləyir.
+let back = null, backTimer;
+function waitBack() {
+  if (!overlay.contains(back)) {
+    back = h('.sheet', { role: 'alertdialog', 'aria-label': 'Oyun bərpa olunur' }, h('h2', { style: 'padding-right:52px' }, 'Oyun bərpa olunur'), h('p', {}, 'Sayt yenidən başladı. Heç nə itməyib: aparıcının telefonu qoşulan kimi oyun qaldığı yerdən davam edəcək. Səhifəni bağlamayın.'), h('button.link', { onclick: () => dropSeat() }, 'Gözləmirəm, çıxıram'));
+    openOverlay('rules', back);
+  }
+  clearTimeout(backTimer); backTimer = setTimeout(() => { const s = seat(); if (back && s) send({ t: 'resume', ...s }); }, 2000);
+}
+async function giveBack(m) {
+  const s = seat() ?? store.get('last'), d = s && store.get(`save-${s.code}`)?.d;
+  if (!s) return;
+  if (d) {
+    const r = await fetch('/restore', { method: 'POST', body: d }).catch(() => null);
+    if (r?.status === 204 || r?.status === 409) { send({ t: 'resume', code: s.code, token: s.token }); return; }
+    if (r?.status === 410) store.del(`save-${s.code}`);
+    else if (seat()) { waitBack(); return; }
+  }
+  if (m.wait && seat() && !s.mod) waitBack(); else { dropSeat(); toast(ERR.gone); }
+}
+function dropSeat() { back = null; const s = seat(); if (s) store.del(`save-${s.code}`); awake(false); store.del('seat', sessionStorage); if (!S?.demo) store.del('last'); S = null; chat = []; asks.replaceChildren(); document.body.classList.remove('is-mod'); closeOverlay(); home(); }
 
 let justJoined = false;
 const on = {
   // Server yenilənibsə, köhnə səhifə özü təzələnir; yer və şəkil yaddaşda qalır.
   hello(m) { if (version && version !== m.v) location.reload(); version = m.v; },
-  joined(m) { const s = { code: m.code, token: m.token }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : `?r=${m.code}`); justJoined = true; },
+  save(m) {
+    if (!store.get(`save-${m.code}`)) try { for (const k of Object.keys(localStorage)) if (k.startsWith('mafia-save-') && Date.now() - (JSON.parse(localStorage[k])?.at ?? 0) > 864e5) localStorage.removeItem(k); } catch { /* məxfi rejim */ }
+    store.set(`save-${m.code}`, { d: m.d, at: Date.now() });
+  },
+  joined(m) { if (back) { back = null; closeOverlay(); toast('Oyun bərpa olundu, davam edirik.'); } const s = { code: m.code, token: m.token, mod: m.mod }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : `?r=${m.code}`); justJoined = true; },
   lan(m) { lan = m.urls; if (screen === 'lobby') drawLobby(); },
   closed() { dropSeat(); toast('Aparıcı otağı bağladı.'); },
   state(m) { const old = S; S = m.s; deadline = S.remaining == null ? null : performance.now() + S.remaining; update(old);
     if (justJoined) {
       justJoined = false;
-      if (S.phase === 'lobby') {
+      if (S.phase === 'lobby' || S.restored) {
         if (S.me.mod) { for (const [r, d] of Object.entries(store.get('art') ?? {})) if (!S.art[r]) upload(r, d); }
-        else if (profile.photo && !S.players.find((p) => p.id === S.me.id).photo) upload('me', profile.photo);
+        else if (profile.photo && S.players.some((p) => p.id === S.me.id && !p.photo)) upload('me', profile.photo);
       }
     }
   },
@@ -107,6 +132,7 @@ const on = {
   error(m) {
     if (m.code === 'started' && (m.seats?.length || m.watch)) { reclaim(m); return; }
     if (m.code === 'denied') closeOverlay();
+    if (m.code === 'lost') { giveBack(m); return; }
     if (m.code === 'gone') { dropSeat(); toast(ERR.gone); return; }
     toast(m.code === 'room' && net ? 'Bu otaq bağlanıb və ya link səhvdir. Aparıcıdan yeni link istəyin.' : ERR[m.code] ?? ERR.bad);
   },
