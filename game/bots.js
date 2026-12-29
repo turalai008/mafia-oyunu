@@ -57,7 +57,7 @@ function night(room, p) {
   } else if (action === 'check') {
     const seen = new Set(p.notes.filter((n) => n.kind === 'check').map((n) => n.target));
     target = room.pick(ok.filter((t) => !seen.has(t.id))) ?? target;
-  } else if (['block', 'hunch', 'slay'].includes(action)) {
+  } else if (['block', 'slay'].includes(action)) {
     target = suspects(room, p).map((x) => x.t).find((t) => ok.includes(t)) ?? target;
   }
   room.act(p.id, target.id);

@@ -20,7 +20,8 @@ function table(roles) {
 // Komissarın seçimi mafiyanın növbəsindən sonra gəlir.
 const act = (r, ps, map) => {
   const list = Object.entries(map).sort(([a], [b]) => (ps[a].role === 'detective') - (ps[b].role === 'detective'));
-  for (const [a, b] of list) { if (ps[a].role === 'detective' && r.phase === 'night') r.advance(); r.act(ps[a].id, ps[b].id); }
+  for (const [a, b] of list) { if (['citizen', 'kamikaze'].includes(ps[a].role) && ['night', 'police'].includes(r.phase)) continue; // gecə seçim etmirlər
+    if (ps[a].role === 'detective' && r.phase === 'night') r.advance(); r.act(ps[a].id, ps[b].id); }
 };
 const dawn = (r) => { while (r.phase === 'night' || r.phase === 'police') r.advance(); assert.equal(r.phase, 'dawn'); };
 
@@ -515,4 +516,33 @@ test('4, 3 və 3 səs: üçü də duelə çıxır', () => {
   const { r, ps, mod } = table(['mafia', 'mafia', 'detective', ...Array(7).fill('citizen')]);
   r.enter('day'); [1, 0, 0, 0, 0, 1, 1, 2, 2, 2].forEach((t, i) => r.vote(ps[i].id, ps[t].id)); r.openVote(mod.id);
   assert.equal(r.phase, 'duel'); assert.deepEqual(new Set(r.duel), new Set([0, 1, 2].map((i) => ps[i].id)));
+});
+
+test('mafiya gecəsində vətəndaş və kamikadze heç kimi seçə bilmir, gecə onları gözləmir', () => {
+  const { r, ps } = table(['mafia', 'citizen', 'kamikaze', 'detective', 'citizen']);
+  for (const i of [1, 2]) { assert.throws(() => r.act(ps[i].id, ps[0].id), { code: 'phase' }); assert.deepEqual(r.view(ps[i].id).me.targets, []); }
+  r.act(ps[0].id, ps[1].id); r.tick(20_000); assert.ok(r.endsAt - r.now <= 2500);
+});
+
+test('komissar vətəndaşı vuranda vətəndaş qalır, qəzet səhvi yazır, ad çəkmir', () => {
+  const { r, ps } = table(['mafia', 'citizen', 'detective', 'citizen', 'citizen']);
+  act(r, ps, { 2: 1 }); dawn(r);
+  assert.ok(ps[1].alive); const e = r.view(ps[3].id).event; assert.equal(e.miss, true); assert.deepEqual(e.deaths, []); assert.ok(!JSON.stringify(e).includes(ps[1].id));
+});
+
+test('aparıcı istənilən vaxt müzakirəsiz mafiya gecəsinə keçir', () => {
+  const { r, ps, mod } = table(['mafia', 'kamikaze', 'detective', 'citizen', 'citizen', 'citizen', 'citizen']);
+  dawn(r); const d = r.day; r.toNight(mod.id); assert.equal(r.phase, 'night'); assert.equal(r.day, d + 1); // səhər qəzetindən birbaşa
+  r.act(ps[0].id, ps[1].id); dawn(r); r.toNight(mod.id); assert.equal(r.phase, 'revenge'); // kamikadze əvvəl partlayır
+  assert.throws(() => r.toNight(mod.id), { code: 'phase' });
+  r.advance(); assert.equal(r.phase, 'verdict'); r.toNight(mod.id); assert.equal(r.phase, 'night');
+  r.advance(); r.act(ps[2].id, ps[0].id); dawn(r); r.toNight(mod.id); assert.equal(r.phase, 'end'); // qələbə itmir
+});
+
+test('kartlardan sonra birbaşa mafiya gecəsi olar, sonrakı səsvermə “birinci gecə” sayılmır', () => {
+  const r = new Room('TEST', { random: seeded(3) }), mod = r.openMod('A');
+  for (let i = 0; i < 7; i++) r.add(`O${i}`, undefined, false, 'm');
+  r.start(mod.id); r.advance(); assert.equal(r.phase, 'wait');
+  r.toNight(mod.id); assert.equal(r.phase, 'night'); assert.equal(r.day, 1);
+  dawn(r); r.advance(); assert.equal(r.phase, 'day'); r.openVote(mod.id); if (r.phase === 'ballot') assert.equal(r.view(mod.id).first, false);
 });

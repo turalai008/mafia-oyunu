@@ -69,7 +69,8 @@ export class Room {
   get alive() { return this.players.filter((p) => p.alive); }
   get humans() { return this.players.filter((p) => !p.bot); }
   // Gecə iki növbədir: əvvəl mafiya (və qalanlar), sonra komissar.
-  acts(p) { return p.alive && (this.phase === 'night' ? p.role !== 'detective' : this.phase === 'police' && p.role === 'detective'); }
+  // Vətəndaş və kamikadze gecə heç kimi seçmir, səhəri gözləyir.
+  acts(p) { return p.alive && (this.phase === 'night' ? p.role !== 'detective' && !!ROLES[p.role].action : this.phase === 'police' && p.role === 'detective'); }
   // Ölmüş komissarın növbəsi yalnız rollar gizlidirsə saxlanır ki, öldüyü bilinməsin.
   get policed() { return this.players.some((p) => p.role === 'detective' && (p.alive || !this.settings.reveal)); }
   // Duelə çıxanlar səs vermir.
@@ -285,6 +286,7 @@ export class Room {
     // Kamikadze hədəfini səslə də deyə bilər: aparıcı işarələyib təsdiqləyənə qədər vaxt getmir.
     if (phase === 'revenge' && this.mod?.online) this.duration = 0;
     if (phase === 'verdict' && this.event.kind === 'revenge' && (this.event.took || this.event.self)) this.duration += 4000; // bomba 3-2-1 sayır, qəzeti oxumağa da vaxt qalsın
+    if (phase === 'dawn') this.duration += this.event.deaths.length * 2500; // gülləbaran bitsin, qəzet də oxunsun
     this.endsAt = this.duration ? this.now + this.duration : null;
     if (phase === 'night') { this.actions = {}; this.day++; }
     if (phase === 'day') { this.marks = {}; this.duel = null; this.called = null; }
@@ -356,13 +358,14 @@ export class Room {
     this.advance();
   }
 
-  // Aparıcı müzakirəni, səsverməni və ya dueli yarımçıq saxlayıb gecəyə keçə bilər: həmin gün heç kim getmir.
+  // Aparıcı istənilən vaxt müzakirəsiz mafiya gecəsinə keçir. Müzakirəni, səsverməni və ya dueli yarımçıq saxlayıb gecəyə keçə bilər: həmin gün heç kim getmir.
   toNight(by, from = this.phase) {
     this.requireHost(by);
     if (from !== this.phase) return;
-    if (!['day', 'ballot', 'duel'].includes(this.phase)) fail('phase');
+    if (!['wait', 'dawn', 'day', 'ballot', 'duel', 'verdict'].includes(this.phase)) fail('phase');
     this.paused = null;
-    this.enter('night');
+    // Qəzetdən sonra əvvəlcə kamikadze və qələbə yoxlanılır, sonra gecə gəlir.
+    if (['dawn', 'verdict'].includes(this.phase)) this.proceed('night'); else this.enter('night');
   }
 
   pause(by) {
@@ -553,7 +556,6 @@ export class Room {
     for (const p of this.alive) {
       const target = this.actions[p.id] ?? null;
       if (p.role === 'doctor' && target === p.id) p.selfHealed = true;
-      if (ROLES[p.role].action === 'hunch' && target) p.hunches.push(target);
       p.lastTarget = target;
     }
     for (const id of dead) this.get(id).alive = false;
@@ -561,7 +563,7 @@ export class Room {
     // Rollar gizli saxlanırsa, kimin gülləsi olduğu da deyilmir.
     this.event = { kind: 'dawn', deaths: [...dead], saved, shot: this.settings.reveal ? shot : null, miss };
     // Oyunun sonunda göstərilən gedişat: gecə kim kimi seçmişdi
-    const moves = this.players.filter((p) => this.actions[p.id] && ROLES[p.role].action !== 'hunch').map((p) => [p.id, this.actions[p.id]]);
+    const moves = this.players.filter((p) => this.actions[p.id]).map((p) => [p.id, this.actions[p.id]]);
     this.history.push({ day: this.day, ...this.event, shot, moves });
     bots.observe(this);
   }
@@ -578,6 +580,7 @@ export class Room {
 
   resolveBallot() {
     const tally = {};
+    for (const p of this.alive) if (this.votes[p.id] && teamOf(p.role) === 'town') p.hunches.push(this.votes[p.id]); // sondakı “ən iti intuisiya” üçün
     for (const p of this.alive) if (this.votes[p.id]) tally[this.votes[p.id]] = (tally[this.votes[p.id]] ?? 0) + 1;
     if (!Object.keys(tally).length) {
       if (!this.mod?.online && this.demo !== 'player') this.duel = bots.duelists(this);
@@ -751,7 +754,7 @@ export class Room {
       duel: this.phase === 'duel' ? this.duel : null, called: this.phase === 'duel' ? this.called : null,
       event: ['dawn', 'verdict'].includes(this.phase) ? this.event : null,
       avenger: this.avenger && revenge ? this.avenger : null, self: revenge && this.avenger === this.blasted,
-      winner: this.winner,
+      winner: this.winner, first: this.phase === 'ballot' && this.day === 1 && !this.history.length, // qansız birinci gecə
       stats: over ? this.stats() : null, history: over ? this.history : null,
     };
   }

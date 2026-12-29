@@ -8,8 +8,8 @@ export const ROLES = {
   doctor:    { team: 'town',   action: 'heal' },
   singer:    { team: 'town',   action: 'block' },
   bodyguard: { team: 'town',   action: 'guard' },
-  kamikaze:  { team: 'town',   action: 'hunch' },
-  citizen:   { team: 'town',   action: 'hunch' },
+  kamikaze:  { team: 'town',   action: null   },
+  citizen:   { team: 'town',   action: null   },
   maniac:    { team: 'maniac', action: 'slay' },
 };
 

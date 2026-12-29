@@ -230,6 +230,30 @@ function fuse() {
   }
   const d = duck.gain; d.cancelScheduledValues(0); d.setValueAtTime(0.35, t); d.setValueAtTime(0.35, t + 2.8); d.linearRampToValueAtTime(1, t + 4);
 }
+// Avtomat: hər güllə quru şaqqıltı, zərbə və kiçik əks-səda; axırda gilizlər tökülür. wide: tək güllə yan keçir, vıyıltı ilə.
+export function guns(times, wide = false) {
+  if (!ctx || muted || document.hidden) return;
+  stopCue(); const bus = ctx.createGain(), comp = ctx.createDynamicsCompressor(), t = ctx.currentTime + 0.02; cue = bus;
+  comp.threshold.value = -16; comp.ratio.value = 7; comp.attack.value = 0.001; bus.gain.value = 0.8; bus.connect(comp).connect(master);
+  const crack = (at, len, vol, type, from, to) => {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = type;
+    f.frequency.setValueAtTime(from, t + at); f.frequency.exponentialRampToValueAtTime(to, t + at + len);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+    s.connect(f).connect(g).connect(bus); s.start(t + at, Math.random() * 2); s.stop(t + at + len + 0.03);
+  };
+  const note = (at, len, vol, type, from, to) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(from, t + at); o.frequency.exponentialRampToValueAtTime(to, t + at + len);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+    o.connect(g).connect(bus); o.start(t + at); o.stop(t + at + len + 0.03);
+  };
+  for (const at of times) {
+    crack(at, 0.05, 2.6, 'highpass', 2400, 900); crack(at, 0.14, 3.2, 'lowpass', 3800, 260); crack(at + 0.05, 0.4, 0.5, 'bandpass', 900, 300);
+    note(at, 0.12, 0.9, 'triangle', 210, 48);
+    if (!wide) note(at + 0.3 + Math.random() * 0.25, 0.09, 0.05, 'sine', 3200 + Math.random() * 1600, 2600);
+  }
+  if (wide) note(times[0] + 0.06, 0.75, 0.16, 'sine', 2600, 620);
+  const end = Math.max(...times) + 0.6, g = duck.gain; g.cancelScheduledValues(0); g.setValueAtTime(0.25, t); g.setValueAtTime(0.25, t + end); g.linearRampToValueAtTime(1, t + end + 1.4);
+}
 const FX = {
   boom, fuse,
   tap: () => tone(520, 0, 0.06, 0.05, 'triangle'),

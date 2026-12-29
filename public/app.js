@@ -486,24 +486,25 @@ function pickOut() {
 }
 const outBtn = () => h('button.btn', { onclick: () => { snd.wake(); snd.play('tap'); pickOut(); } }, 'Oyundan çıxar');
 // Müzakirə, səsvermə və ya duel gedərkən aparıcı istədiyi an gecəyə keçir.
-const toNight = () => h('button.btn', { onclick: () => { snd.wake(); const { phase } = S; if (phase === 'day' || confirm('Səslər sayılmayacaq və bu gün heç kim getməyəcək. Gecəyə keçirsiniz?')) send({ t: 'night', phase }); } }, 'Gecəyə keç');
+const toNight = (label = 'Gecəyə keç') => h('button.btn', { onclick: () => { snd.wake(); const { phase } = S; if (!['ballot', 'duel'].includes(phase) || confirm('Səslər sayılmayacaq və bu gün heç kim getməyəcək. Gecəyə keçirsiniz?')) send({ t: 'night', phase }); } }, label);
 // Kamikadzenin düyməsi yalnız onun telefonundadır.
 const blastBtn = () => h('button.btn.blastbtn', { onclick: () => { snd.wake(); if (confirm('Özünüzü partladırsınız? Oyundan çıxacaqsınız və bir nəfəri özünüzlə aparacaqsınız.')) { closeOverlay(); send({ t: 'blast' }); } } }, 'Özünü partlat');
 const END = 'Vaxtı bitir', NEXT = { reveal: END, wait: 'Birinci gecəni başlat', night: END, police: END, dawn: 'Müzakirəyə keç', ballot: END, duel: END, verdict: 'Davam et', revenge: 'Davam et' };
 function drawTable() {
-  const { phase, me } = S, police = phase === 'police', night = police || phase === 'night', first = S.day === 1 && phase === 'ballot', duel = phase === 'duel', ballot = phase === 'ballot', day = phase === 'day', voting = duel || ballot || day, mod = me.mod, revenge = phase === 'revenge', pick = night || revenge;
+  const { phase, me } = S, police = phase === 'police', night = police || phase === 'night', first = S.first, duel = phase === 'duel', ballot = phase === 'ballot', day = phase === 'day', voting = duel || ballot || day, mod = me.mod, revenge = phase === 'revenge', pick = night || revenge;
   const by = Object.fromEntries(S.players.map((p) => [p.id, p])), myTurn = revenge && S.avenger === me.id, inDuel = duel && S.duel.includes(me.id), canVote = me.canVote, mine = voting ? by[me.id]?.voted : pick ? me.target : null;
   setText(ui.when, night ? `${ord(S.day)} gecə` : duel ? 'Duel' : first ? '1-ci gecə' : ballot ? 'Səsvermə' : revenge ? 'Son partlayış' : S.day ? `${ord(S.day)} gün` : 'Kartlar paylandı');
   const r = ROLE[me.role];
   setText(ui.ask, mod ? { reveal: 'Hər kəs kartını görür', wait: 'Hər şey hazırdır', night: 'Mafiya oyaqdır', police: 'Komissarın növbəsidir', dawn: 'Səhər açıldı', day: 'Kim kimdən şübhələnir?', ballot: first ? 'Kim kimdən şübhələnir?' : 'Səsvermə gedir', duel: 'Duel gedir', verdict: 'Qərar verildi', revenge: 'Kamikadze hədəf seçir' }[phase]
-    : revenge ? (myTurn ? 'Kimi özünüzlə aparırsınız?' : S.self ? 'Kamikadze özünü partladır!' : 'Kamikadze tək getmir') : me.watch ? 'Siz izləyirsiniz' : !me.alive ? 'Siz artıq kölgəsiniz' : phase === 'wait' ? 'Kartınızı yadda saxlayın' : police && me.role !== 'detective' ? 'Komissar hədəfini seçir' : night && !police && me.role === 'detective' ? 'Növbəniz mafiyadan sonradır' : night ? r.ask : inDuel ? 'Siz dueldəsiniz' : duel ? 'Hansı getməlidir?' : first ? 'Kimdən şübhələnirsiniz?' : ballot ? 'Duelə kim çıxsın?' : 'Kim yalan danışır?');
+    : revenge ? (myTurn ? 'Kimi özünüzlə aparırsınız?' : S.self ? 'Kamikadze özünü partladır!' : 'Kamikadze tək getmir') : me.watch ? 'Siz izləyirsiniz' : !me.alive ? 'Siz artıq kölgəsiniz' : phase === 'wait' ? 'Kartınızı yadda saxlayın' : police && me.role !== 'detective' ? 'Komissar hədəfini seçir' : night && !police && me.role === 'detective' ? 'Növbəniz mafiyadan sonradır' : night && !me.targets.length ? 'Siz yatırsınız' : night ? r.ask : inDuel ? 'Siz dueldəsiniz' : duel ? 'Hansı getməlidir?' : first ? 'Kimdən şübhələnirsiniz?' : ballot ? 'Duelə kim çıxsın?' : 'Kim yalan danışır?');
   setText(ui.sub, mod ? (S.waiting ? 'Vaxt dayanıb. Gözləmək istəmirsinizsə, onsuz davam edin.' : S.paused ? 'Oyun fasilədədir.' : day ? (leading() ? `Duelə gedir: ${leading()}` : 'Oyunçular şübhələndikləri adamın şəklinə toxunur, səslər burada görünür. + ilə öz qeydinizi yaza bilərsiniz.') : ballot ? (leading() ? `Duelə gedir: ${leading()}` : 'Ən çox səs alan və ondan bir səs geri qalan duelə çıxacaq. Bərabər olanların hamısı çıxır.') : phase === 'night' ? 'Mafiya kimi vuracağını seçir. Vaxtı bitirəndə növbə komissara keçir.' : police ? 'Komissar bir nəfəri vurur. Vaxtı bitirəndə səhər açılır.' : duel ? 'Kimin kimə səs verdiyini hamı görür.' : revenge && me.targets.length ? (me.target ? `${by[S.avenger].name} özü ilə ${by[me.target].name} adlı oyunçunu aparır. Düzdürsə, təsdiqləyin.` : `${by[S.avenger].name} kimi deyirsə, onun şəklinə toxunun. Öz telefonundan da seçə bilər.`) : 'Bütün rolları yalnız siz görürsünüz. Ekranı oyunçulara göstərməyin.')
     : S.waiting ? 'Vaxt dayanıb, qayıdan kimi davam edəcəyik.' : S.paused ? 'Aparıcı fasilə elan etdi.' : myTurn ? (me.target ? `Seçiminiz: ${by[me.target].name}. Aparıcı təsdiqləyənədək dəyişə bilərsiniz.` : 'Şəklə toxunun və ya adını aparıcıya deyin.') : revenge ? 'İndi bir nəfəri də özü ilə aparacaq.'
     : me.watch ? 'Kartları yalnız oyunun sonunda görəcəksiniz. Növbəti oyunda masaya oturursunuz.'
     : !me.alive ? 'İzləyin və ruhlarla söhbət edin, dirilər sizi eşitmir.'
     : phase === 'wait' ? 'Gecəni aparıcı başladacaq. Karta yenidən baxmaq üçün yuxarıdakı karta toxunun.'
     : police && me.role !== 'detective' ? 'Bir azdan səhər açılacaq.' : night && !police && me.role === 'detective' ? 'Mafiya seçimini bitirəndən sonra siz vuracaqsınız.'
-    : night ? (me.target ? `Seçiminiz: ${by[me.target].name}. Vaxt bitənədək dəyişə bilərsiniz.` : ['citizen', 'kamikaze'].includes(me.role) ? 'Bu qeydi yalnız siz görürsünüz.' : ['mafia', 'don'].includes(me.role) ? 'Şəklə toxunun. Aşağıda yoldaşlarınızla yazışın, başqa heç kim görmür.' : 'Portretə toxunun.')
+    : night && !me.targets.length ? 'Gecə yalnız mafiya oyaqdır. Səhəri gözləyin.'
+    : night ? (me.target ? `Seçiminiz: ${by[me.target].name}. Vaxt bitənədək dəyişə bilərsiniz.` : ['mafia', 'don'].includes(me.role) ? 'Şəklə toxunun. Aşağıda yoldaşlarınızla yazışın, başqa heç kim görmür.' : 'Portretə toxunun.')
     : inDuel ? 'Özünüzü müdafiə edin. Qalanlar sizlərdən birinə səs verir.'
     : duel ? (mine ? `Seçiminiz: ${by[mine].name}. Vaxt bitənədək dəyişə bilərsiniz.` : 'Getməli olanın şəklinə toxunun. Yalnız birinə səs verə bilərsiniz.') : ballot ? (mine ? `Səsiniz: ${by[mine].name}. Vaxt bitənədək dəyişə bilərsiniz.` : 'Şübhələndiyinizin şəklinə toxunun. Ən çox səs alanlar duelə çıxacaq.') : mine ? `“${by[mine].name} duelə çıxsın” dediniz. Dəyişmək üçün başqa şəklə toxunun, geri götürmək üçün yenə ona.` : 'Kimdən şübhələnirsinizsə, şəklinə toxunun: duelə çıxsın. Ən çox səs alanlar çıxacaq. Kimin kimə səs verdiyini hamı görür.');
   const lost = lostNames();
@@ -547,7 +548,7 @@ function drawTable() {
   let k = '', el = [];
   if (mod) {
     k = `m${phase}${S.paused}${S.waiting}${cast}${revenge && !!me.target}`;
-    el = day ? [toNight(), outBtn(), h('button.btn', { onclick: () => { snd.wake(); snd.play('tap'); pickDuel(); } }, 'Duelə özüm seçim'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'ballot' }); } }, 'Səsverməyə keç'), h('p.cast', {}, cast)] : [S.duration > 0 && h('button.btn', { onclick: () => send({ t: 'pause' }) }, S.waiting ? 'Onsuz davam et' : S.paused ? 'Davam etdir' : 'Fasilə'), voting && toNight(), voting && outBtn(), phase === 'wait' && h('button.btn', { onclick: () => { snd.play('flip'); wantDraft = true; send({ t: 'shuffle' }); } }, 'Yenidən qarışdır'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'next', phase: S.phase }); } }, revenge && me.targets.length ? (me.target ? 'Təsdiqlə, oyundan getsin' : 'Heç kimi aparmasın') : NEXT[phase]), voting && h('p.cast', {}, cast)].filter(Boolean);
+    el = day ? [toNight(), outBtn(), h('button.btn', { onclick: () => { snd.wake(); snd.play('tap'); pickDuel(); } }, 'Duelə özüm seçim'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'ballot' }); } }, 'Səsverməyə keç'), h('p.cast', {}, cast)] : [S.duration > 0 && h('button.btn', { onclick: () => send({ t: 'pause' }) }, S.waiting ? 'Onsuz davam et' : S.paused ? 'Davam etdir' : 'Fasilə'), voting && toNight(), voting && outBtn(), phase === 'wait' && toNight('Birbaşa mafiya gecəsi'), phase === 'wait' && h('button.btn', { onclick: () => { snd.play('flip'); wantDraft = true; send({ t: 'shuffle' }); } }, 'Yenidən qarışdır'), h('button.btn.main', { onclick: () => { snd.wake(); send({ t: 'next', phase: S.phase }); } }, revenge && me.targets.length ? (me.target ? 'Təsdiqlə, oyundan getsin' : 'Heç kimi aparmasın') : NEXT[phase]), voting && h('p.cast', {}, cast)].filter(Boolean);
   } else { k = cast + me.blast; el = [me.blast && blastBtn(), voting && h('p.cast', {}, cast)].filter(Boolean); }
   if (ui.act.dataset.k !== k) { ui.act.dataset.k = k; ui.act.replaceChildren(...el); }
 }
@@ -581,8 +582,10 @@ function drawChat() {
 }
 
 // ── Üst qatlar: kart, qəzet, final ─────────────────────────────
+// Səhər kamikadze vurulubsa, əvvəl o partlayır.
+const boomNext = () => S.event.kind === 'dawn' && S.event.deaths.some((id) => S.players.find((p) => p.id === id).role === 'kamikaze');
 function openOverlay(kind, ...kids) {
-  if (S?.me.mod && kind === 'news') kids.push(h('.actions', {}, S.event.kind === 'verdict' && S.event.tie && h('button.btn', { onclick: () => send({ t: 'duel' }) }, 'Dueli təkrarla'), S.event.kind === 'verdict' && S.event.tie && outBtn(), h('button.btn.main', { onclick: () => send({ t: 'next', phase: S.phase }) }, S.event.kind === 'dawn' && !S.event.deaths.some((id) => S.players.find((p) => p.id === id).role === 'kamikaze') ? 'Müzakirəyə keç' : S.event.tie ? 'Gecəyə keç' : 'Davam et'))); overlay.className = 'on ' + kind; overlay.replaceChildren(...kids); }
+  if (S?.me.mod && kind === 'news') kids.push(h('.actions', {}, S.event.kind === 'verdict' && S.event.tie && h('button.btn', { onclick: () => send({ t: 'duel' }) }, 'Dueli təkrarla'), S.event.kind === 'verdict' && S.event.tie && outBtn(), !boomNext() && (S.event.kind === 'dawn' || S.event.kind === 'revenge') && toNight('Mafiya gecəsinə keç'), h('button.btn.main', { onclick: () => send({ t: 'next', phase: S.phase }) }, S.event.kind === 'dawn' && !boomNext() ? 'Müzakirəyə keç' : S.event.tie ? 'Gecəyə keç' : 'Davam et'))); overlay.className = 'on ' + kind; overlay.replaceChildren(...kids); }
 function closeOverlay() { clearTimeout(dealTimer); introEnd?.(); overlay.className = ''; overlay.replaceChildren(); cardOpen = false; }
 
 let dealTimer, introEnd = null;
@@ -630,7 +633,7 @@ function deal() {
     dealTimer = setTimeout(() => { open(); a.cancel(); }, SPIN - Math.max(late, SPIN * 0.82));
   }, Math.max(0, SPIN * 0.82 - late));
 }
-const verdict = (n) => (n.boom ? (n.hit ? 'kamikadzedir. Vurdunuz, partladı və bir nəfəri özü ilə aparır.' : 'kamikadzedir, amma həkim onu xilas etdi.') : !n.guilty ? 'vətəndaşdır, yanlış vurdunuz. Oyunda qalır.' : n.hit ? 'düz vurdunuz, oyunu tərk etdi.' : 'günahkardır, amma həkim onu xilas etdi.');
+const verdict = (n) => (n.boom ? (n.hit ? 'kamikadzedir. Vurdunuz, partladı və bir nəfəri özü ilə aparır.' : 'kamikadzedir, amma həkim onu xilas etdi.') : !n.guilty ? 'vətəndaşdır, səhv vurdunuz. Güllə yan keçdi, oyunda qalır.' : n.hit ? 'düz vurdunuz, oyunu tərk etdi.' : 'günahkardır, amma həkim onu xilas etdi.');
 function card() {
   const { c, wrap, info } = pair(S.me.role, self());
   const checks = S.me.notes.filter((n) => n.kind === 'check').map((n) => h('p.note', {}, `${ord(n.night)} gecə: ${S.players.find((p) => p.id === n.target)?.name} ${verdict(n)}`));
@@ -645,9 +648,9 @@ function paper() {
   let head, body, pics = [], note = null;
   if (e.kind === 'dawn') {
     const d = e.deaths.map(by);
-    head = d.length > 1 ? 'Qanlı gecə' : e.shot && d[0].role === 'kamikaze' ? `Komissar kamikadzeni vurdu` : e.shot ? `Komissar ${d[0].name} adlı cinayətkarı vurdu` : d.length ? `${d[0].name} ölü tapıldı` : e.saved ? 'Həkim bir canı xilas etdi' : 'Şəhər sakit gecə keçirdi';
-    body = d.length ? d.map((p) => `${p.id === e.shot ? `${p.name} komissarın gülləsinə tuş gəldi.${p.role === 'kamikaze' ? ' İndi partlayır və bir nəfəri özü ilə aparacaq.' : ''}` : `${p.name} səhər küçədə tapılıb.`} ${known(p)}`).join(' ') : e.saved ? 'Gecə hücum olub, amma qurban sağdır. Adı açıqlanmır.' : 'Bu gecə heç kim ölmədi. Səbəbini isə hər kəs özü düşünsün.';
-    if (e.miss) body += ' Komissar da atəş açdı, amma yanlış vurdu: vətəndaşı vurdu.';
+    head = d.length > 1 ? 'Qanlı gecə' : e.shot && d[0].role === 'kamikaze' ? `Komissar kamikadzeni vurdu` : e.shot ? `Komissar ${d[0].name} adlı cinayətkarı vurdu` : d.length ? `${d[0].name} ölü tapıldı` : e.saved ? 'Həkim bir canı xilas etdi' : e.miss ? 'Komissar səhv vurdu' : 'Şəhər sakit gecə keçirdi';
+    body = d.length ? d.map((p) => `${p.id === e.shot ? `${p.name} komissarın gülləsinə tuş gəldi.${p.role === 'kamikaze' ? ' İndi partlayır və bir nəfəri özü ilə aparacaq.' : ''}` : `${p.name} səhər küçədə tapılıb.`} ${known(p)}`).join(' ') : e.saved ? 'Gecə hücum olub, amma qurban sağdır. Adı açıqlanmır.' : e.miss ? 'Bu gecə heç kim ölmədi.' : 'Bu gecə heç kim ölmədi. Səbəbini isə hər kəs özü düşünsün.';
+    if (e.miss) body += ' Komissar səhv vurdu: vətəndaşı vurdu, güllə yan keçdi. Vətəndaş oyunda qalır.';
     pics = d;
     const n = S.me.notes.filter((x) => x.night === S.day);
     const lines = n.map((x) => x.kind === 'check' ? `${by(x.target).name}: ${verdict(x)}` : x.kind === 'blocked' ? 'Bu gecə Müğənni sizi oyaladı.' : x.saved ? `${by(x.target).name} sizin sayənizdə sağdır.` : null).filter(Boolean);
@@ -671,6 +674,33 @@ function paper() {
     pics.length ? h('.pics', {}, pics.map((p) => h('figure', {}, h('img', { src: face(p), alt: p.name })))) : null,
     h('p', {}, body), h('.cols', { 'aria-hidden': 'true' })), note));
 }
+// Gecə vurulan: avtomat qəzetdəki şəkli gülləbaran edir, kağız deşik-deşik qalır.
+function hole(x, y, size) {
+  const rag = (r, n, k) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + Math.random() * 0.25, d = r * (1 - k + Math.random() * k * 2); return `${(50 + Math.cos(a) * d).toFixed(1)},${(50 + Math.sin(a) * d).toFixed(1)}`; }).join(' ');
+  const cracks = Array.from({ length: 7 }, () => { const a = Math.random() * 6.283, l = 30 + Math.random() * 18, b = a + (Math.random() - 0.5) * 0.5; return `M${50 + Math.cos(a) * 15} ${50 + Math.sin(a) * 15}L${50 + Math.cos(b) * l * 0.7} ${50 + Math.sin(b) * l * 0.7}L${50 + Math.cos(a) * l} ${50 + Math.sin(a) * l}`; }).join('');
+  const e = h('i.hole', { style: `left:${x}%;top:${y}%;--s:${size}px;--r:${Math.random() * 360 | 0}deg` });
+  e.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="rgba(20,10,4,.45)" filter="blur(6px)"/><path d="${cracks}" fill="none" stroke="rgba(15,8,4,.75)" stroke-width="1.6"/><polygon points="${rag(25, 15, 0.22)}" fill="#efe3c8"/><polygon points="${rag(21, 14, 0.2)}" fill="#8d6c43"/><polygon points="${rag(17, 13, 0.16)}" fill="#050302"/></svg>`;
+  return e;
+}
+function gunfire() {
+  const box = $('.press', overlay), figs = [...box.querySelectorAll('.pics figure')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Hər şəklə 13 güllə: qısa seriyalarla, şəklin hər yerinə səpələnir.
+  const shots = figs.flatMap((f, k) => Array.from({ length: 13 }, (_, i) => ({ f, at: 1250 + k * 1900 + i * 95 + (i > 4) * 260 + (i > 8) * 220, x: 12 + ((i * 37 + Math.random() * 14) % 78), y: 9 + ((i * 23 + Math.random() * 12) % 82), s: 46 + Math.random() * 34 })));
+  const last = shots.at(-1).at, gun = h('i.tommy', { 'aria-hidden': 'true' });
+  gun.innerHTML = '<svg viewBox="0 0 320 130"><g fill="#0b0806" stroke="#6b5231" stroke-width="1.5"><path d="M2 58l66-10 22 2v22l-20 4L10 96z"/><path d="M88 46h112v25H88z"/><path d="M200 51h50v14h-50z"/><path d="M250 54h54v8h-54zM300 50h12v16h-12z"/><path d="M104 71l-10 38 17 3 12-41zM206 65l-4 25 13 2 6-27z"/><circle cx="160" cy="83" r="24"/><circle cx="160" cy="83" r="9"/><path d="M196 40h5v8h-5zM304 44h4v8h-4z"/></g></svg><b></b>';
+  const hit = (s) => { s.f.append(hole(s.x, s.y, s.s)); };
+  if (calm) { shots.forEach(hit); snd.play('death'); return; }
+  box.append(gun); snd.guns(shots.map((s) => s.at / 1000));
+  for (const s of shots) setTimeout(() => {
+    if (!s.f.isConnected) return;
+    hit(s); gun.classList.toggle('jolt'); vibrate(28);
+    gun.classList.add('fire'); setTimeout(() => gun.classList.remove('fire'), 45);
+    s.f.animate([{ transform: `translate(${(Math.random() * 10 - 5).toFixed(1)}px,${(Math.random() * 10 - 5).toFixed(1)}px) rotate(${(Math.random() * 3 - 1.5).toFixed(1)}deg)`, filter: 'brightness(1.7)' }, { transform: 'none', filter: 'none' }], 90);
+    const chips = Array.from({ length: 4 }, () => h('i.chip', { style: `left:${s.x}%;top:${s.y}%;--x:${(Math.random() * 120 - 60) | 0}px;--y:${(Math.random() * 90 + 20) | 0}px` }));
+    s.f.append(...chips); setTimeout(() => chips.forEach((c) => c.remove()), 600);
+  }, s.at);
+  setTimeout(() => { if (gun.isConnected) { gun.classList.add('away'); snd.play('death'); setTimeout(() => gun.remove(), 600); } }, last + 450);
+}
 const lostNames = () => [...S.away.map((id) => S.players.find((p) => p.id === id)?.name), S.mod?.away && !S.me.mod && `Aparıcı ${S.mod.name}`].filter(Boolean);
 // Oyunun sonu: gecə-gündüz nə baş verib, kim kimi seçib, kim kimə səs verib.
 function story() {
@@ -680,7 +710,7 @@ function story() {
     if (e.kind === 'dawn') {
       const left = e.deaths.filter((id) => id !== e.shot);
       return h('li', {}, h('h3', {}, `${ord(e.day)} gecə`), ...e.moves.map(([a, b]) => line(`${who(a)} ${nm(b)} adlı oyunçunu seçdi.`)),
-        h('p.res', {}, [...left.map((id) => `${who(id)} öldürüldü.`), e.shot && `Komissar ${who(e.shot)} vurdu, düz tapdı.`, e.miss && 'Komissar yanlış vurdu.', e.saved && 'Həkim bir nəfəri xilas etdi.', !e.deaths.length && 'Heç kim ölmədi.'].filter(Boolean).join(' ')));
+        h('p.res', {}, [...left.map((id) => `${who(id)} öldürüldü.`), e.shot && `Komissar ${who(e.shot)} vurdu, düz tapdı.`, e.miss && 'Komissar səhv vurdu, güllə vətəndaşın yanından keçdi.', e.saved && 'Həkim bir nəfəri xilas etdi.', !e.deaths.length && 'Heç kim ölmədi.'].filter(Boolean).join(' ')));
     }
     if (e.kind === 'revenge') return h('li', {}, h('h3', {}, 'Partlayış'), h('p.res', {}, `${who(e.by)} partladı${e.took ? ` və ${who(e.took)} özü ilə getdi` : ', heç kimi aparmadı'}.`));
     const duel = (e.duel ?? []).map((id) => `${nm(id)}: ${e.tally?.[id] ?? 0} səs`).join(', ');
@@ -710,7 +740,7 @@ function ending() {
   const talk = chatBox('Son söz…');
   mount('end', ...[h('header.final', { 'data-win': S.winner }, backBtn(), h('h1', {}, t), h('p', {}, sub)),
     h('.reveal', {}, cards),
-    h('p.stats', {}, `Oyun ${S.stats.nights} gecə çəkdi.` + (best ? ` Ən iti intuisiya: ${S.players.find((p) => p.id === best.id).name}, ${best.of} qeyddən ${best.hits}-i düz çıxdı.` : '')),
+    h('p.stats', {}, `Oyun ${S.stats.nights} gecə çəkdi.` + (best ? ` Ən iti intuisiya: ${S.players.find((p) => p.id === best.id).name}, ${best.of} səsdən ${best.hits}-i düz çıxdı.` : '')),
     S.history?.length > 0 && story(), talk.box,
     h('.actions', {}, host ? h('button.btn.main', { onclick: () => send({ t: 'again' }) }, 'Yenidən oyna') : S.demo ? h('button.btn.main', { onclick: () => { send({ t: 'leave' }); send({ t: 'demo', as: 'player', name: profile.name, sex: profile.sex }); } }, 'Yeni demo') : h('p.hint', {}, 'Yeni oyunu aparıcı başladır.'), h('button.btn', { onclick: leave }, host ? 'Otağı bağla' : 'Çıx'))].filter(Boolean));
   ui = talk;
@@ -721,7 +751,7 @@ function ending() {
 // ── Mərhələ dəyişəndə ──────────────────────────────────────────
 function setPhase(p) {
   document.body.dataset.phase = p;
-  const night = ['home', 'lobby', 'reveal', 'wait', 'night', 'police'].includes(p) || (p === 'ballot' && S?.day === 1) || (p === 'end' && S?.winner !== 'town');
+  const night = ['home', 'lobby', 'reveal', 'wait', 'night', 'police'].includes(p) || (p === 'ballot' && S?.first) || (p === 'end' && S?.winner !== 'town');
   document.body.classList.toggle('is-night', night);
   rain(night); snd.setMood(p);
 }
@@ -751,7 +781,7 @@ function update(old) {
       else if (S.phase === 'dawn' || S.phase === 'verdict') {
         const hit = S.event.deaths?.length || S.event.out;
         const boom = S.event.kind === 'revenge' && (S.event.took || S.event.self);
-        paper(); if (boom) explode(); else snd.play(hit ? 'death' : 'dawn');
+        paper(); if (boom) explode(); else if (S.event.kind === 'dawn' && S.event.deaths.length) gunfire(); else { snd.play(hit ? 'death' : 'dawn'); if (S.event.miss) snd.guns([0.9], true); }
         if (hit === S.me.id || S.event.deaths?.includes(S.me.id)) vibrate([80, 60, 200]);
       } else { closeOverlay(); snd.play({ night: 'night', police: 'vote', duel: 'duel', ballot: 'vote', revenge: 'vote' }[S.phase] ?? 'tap'); }
     }

@@ -459,3 +459,14 @@ body[data-phase=revenge] .shade{background:linear-gradient(rgba(70,8,6,.66),rgba
 .story{width:min(100%,620px)}.story h2{font-size:26px;text-align:center;margin-bottom:10px}.story ol{list-style:none;padding:0;margin:0;display:grid;gap:10px}.story li{padding:12px 14px;border:1px solid var(--line);border-radius:4px;background:rgba(14,8,5,.6)}.story h3{margin:0 0 4px;font-size:17px;color:var(--gold)}.story p{margin:2px 0;color:#d3c3a6;font-size:15px}.story .res{color:var(--bone);font-weight:600}
 /* Aparıcının səsi */
 .studio ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}.studio li{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:4px}.studio li.has{border-color:var(--gold)}.studio li>span{color:#d3c3a6}.voicebtns{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:4px}.voicebtns .btn{width:auto;flex:1 1 110px}.voicebtns [hidden]{display:none}
+
+/* Gülləbaran: qəzetdəki şəkildə deşiklər, avtomat və qığılcımlar */
+.pics figure{position:relative}
+.hole{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);transform:rotate(var(--r));pointer-events:none}.hole svg{width:100%;height:100%;display:block;overflow:visible}
+.chip{position:absolute;width:7px;height:5px;background:#efe3c8;pointer-events:none;animation:chip .55s ease-in both}
+@keyframes chip{to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.press{position:relative}.tommy{position:absolute;z-index:3;left:-14px;bottom:-46px;width:min(62vw,320px);transform-origin:10% 90%;transform:rotate(-38deg);pointer-events:none;animation:draw .35s ease-out .75s both;filter:drop-shadow(0 12px 22px #000)}
+.tommy svg{display:block;width:100%}.tommy.jolt svg{transform:translate(-7px,2px)}
+.tommy b{position:absolute;left:96%;top:45%;width:92px;height:70px;margin:-35px 0 0 -6px;opacity:0;background:radial-gradient(ellipse at 12% 50%,#fff 0 12%,#ffe08a 26%,rgba(255,132,28,.85) 44%,transparent 70%);clip-path:polygon(0 42%,38% 30%,52% 0,58% 32%,100% 50%,58% 68%,50% 100%,36% 70%,0 58%)}
+.tommy.fire b{opacity:1}.tommy.away{animation:none;transition:transform .5s ease-in,opacity .5s;transform:rotate(-38deg) translate(-40%,90%);opacity:0}
+@keyframes draw{from{transform:rotate(-10deg) translate(-60%,90%)}}
