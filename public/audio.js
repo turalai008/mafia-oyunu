@@ -38,7 +38,16 @@ function applyMood() {
   musicBus.gain.setTargetAtTime(MOOD[mood] ?? 0.4, ctx.currentTime, mood === 'reveal' ? 0.1 : 0.7);
   startTrack(mood === 'duel' || mood === 'revenge' ? 'duel' : theme, true);
 }
+// İştirakçı telefonun ekranını bağlayıb açanda musiqi qayıtmır, yalnız effektlər qalır. Səs düyməsini söndürüb yandıranda qayıdır.
+let stilled = false;
+try { stilled = sessionStorage.getItem('mafia-still') === '1'; } catch { /* yaddaş bağlıdır */ }
+export function still(yes = true) {
+  stilled = yes; try { sessionStorage.setItem('mafia-still', yes ? '1' : '0'); } catch { /* yaddaş bağlıdır */ }
+  if (!yes) { applyMood(); return; }
+  wanted = null; if (track) { try { track.g.gain.cancelScheduledValues(0); track.g.gain.value = 0; track.src.stop(); } catch { /* onsuz da dayanıb */ } track = null; }
+}
 async function startTrack(name, keep = false) {
+  if (stilled) return;
   if (keep && wanted === name) return;
   wanted = name;
   const buf = await load(name).catch(() => null);
@@ -140,6 +149,7 @@ export function sleep(yes) { if (!ctx) return; if (yes) ctx.suspend(); else wake
 
 export function toggle() {
   muted = !muted; localStorage.setItem('mafia-muted', muted ? '1' : '0');
+  if (!muted && stilled) still(false);
   wake(); master?.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.05);
   return muted;
 }
@@ -161,7 +171,7 @@ const chord = (notes, at = 0) => notes.forEach((f, i) => tone(f, at + i * 0.05, 
 // Hamıya eyni musiqi çalınır ki, yandakı adam səsdən rolu bilməsin.
 let cue = null;
 export function dealCue(late = 0) {
-  if (!ctx || muted || late > 1.5) return;
+  if (!ctx || muted || stilled || late > 1.5) return;
   stopCue();
   const bus = ctx.createGain(), t = ctx.currentTime + 0.03, hit = t + 5 - late; cue = bus;
   const comp = ctx.createDynamicsCompressor(); bus.connect(comp).connect(master);
@@ -231,6 +241,7 @@ function fuse() {
   const d = duck.gain; d.cancelScheduledValues(0); d.setValueAtTime(0.35, t); d.setValueAtTime(0.35, t + 2.8); d.linearRampToValueAtTime(1, t + 4);
 }
 // Avtomat: hər güllə quru şaqqıltı, zərbə və kiçik əks-səda; axırda gilizlər tökülür. wide: tək güllə yan keçir, vıyıltı ilə.
+const UNDER_GUNS = 0.7; // atəş gedəndə fon musiqisi 70%-ə enir, sonra qayıdır
 export function guns(times, wide = false) {
   if (!ctx || muted || document.hidden) return;
   stopCue(); const bus = ctx.createGain(), comp = ctx.createDynamicsCompressor(), t = ctx.currentTime + 0.02; cue = bus;
@@ -252,9 +263,19 @@ export function guns(times, wide = false) {
     if (!wide) note(at + 0.3 + Math.random() * 0.25, 0.09, 0.05, 'sine', 3200 + Math.random() * 1600, 2600);
   }
   if (wide) note(times[0] + 0.06, 0.75, 0.16, 'sine', 2600, 620);
-  const end = Math.max(...times) + 0.6, g = duck.gain; g.cancelScheduledValues(0); g.setValueAtTime(0.25, t); g.setValueAtTime(0.25, t + end); g.linearRampToValueAtTime(1, t + end + 1.4);
+  const end = Math.max(...times) + 0.6, g = duck.gain; g.cancelScheduledValues(0); g.setValueAtTime(UNDER_GUNS, t); g.setValueAtTime(UNDER_GUNS, t + end); g.linearRampToValueAtTime(1, t + end + 1.4);
+}
+// “Vuh, vuhhh”: havanı yaran iki ağır nəfəs, ikincisi uzun.
+function whoosh(at, len, vol) {
+  const t = ctx.currentTime + at, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), top = t + len * 0.35;
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 1.6;
+  f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(950, top); f.frequency.exponentialRampToValueAtTime(220, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, top); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len + 0.05);
+  tone(170, at + len * 0.12, len * 0.85, 0.22, 'triangle', 62);
 }
 const FX = {
+  vuh() { whoosh(0.05, 0.36, 2.6); whoosh(0.46, 0.95, 3.2); },
   boom, fuse,
   tap: () => tone(520, 0, 0.06, 0.05, 'triangle'),
   flip: () => { hiss(0, 0.28, 0.9, 900, 0.8, 3200); tone(90, 0.24, 0.16, 0.25); },

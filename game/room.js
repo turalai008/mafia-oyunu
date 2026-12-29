@@ -525,7 +525,8 @@ export class Room {
       if (p.role === 'don') don = acts[p.id];
     }
     const top = leaders(tally);
-    if (top.length) attacked.add(top.includes(don) ? don : this.pick(top));
+    const prey = top.length ? (top.includes(don) ? don : this.pick(top)) : null;
+    if (prey) attacked.add(prey);
     const maniac = by('maniac');
     if (maniac && acts[maniac.id]) attacked.add(acts[maniac.id]);
 
@@ -535,13 +536,14 @@ export class Room {
     const guarded = guard && acts[guard.id];
 
     const dead = new Set();
-    let saved = false;
+    let saved = false, mob = null; // mob: mafiyanın gülləsinə tuş gələn
     for (const id of attacked) {
       let victim = id;
       if (victim === healed) { saved = true; continue; }
       if (victim === guarded) victim = guard.id;
       if (victim === healed) { saved = true; continue; }
       dead.add(victim);
+      if (id === prey) mob = victim;
     }
     // Komissarın gülləsi cinayətkarı aparır. Kamikadzeyə dəysə, o partlayır və birini özü ilə aparır. Qalanlar oyunda qalır.
     const detective = by('detective');
@@ -563,7 +565,7 @@ export class Room {
     for (const id of dead) this.get(id).alive = false;
     this.avengers = [...dead].filter((id) => this.get(id).role === 'kamikaze');
     // Rollar gizli saxlanırsa, kimin gülləsi olduğu da deyilmir.
-    this.event = { kind: 'dawn', deaths: [...dead], saved, shot: this.settings.reveal ? shot : null, miss };
+    this.event = { kind: 'dawn', deaths: [...dead], saved, shot: this.settings.reveal ? shot : null, mob: this.settings.reveal ? mob : null, miss };
     // Oyunun sonunda göstərilən gedişat: gecə kim kimi seçmişdi
     const moves = this.players.filter((p) => this.actions[p.id]).map((p) => [p.id, this.actions[p.id]]);
     this.history.push({ day: this.day, ...this.event, shot, moves });

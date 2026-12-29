@@ -41,7 +41,7 @@ test('həkim xilas edir', () => {
   const { r, ps } = table(['mafia', 'doctor', 'detective', 'citizen', 'citizen']);
   act(r, ps, { 0: 3, 1: 3 });
   dawn(r);
-  assert.deepEqual(r.event, { kind: 'dawn', deaths: [], saved: true, shot: null, miss: false });
+  assert.deepEqual(r.event, { kind: 'dawn', deaths: [], saved: true, shot: null, mob: null, miss: false });
 });
 
 test('həkim eyni adamı ardıcıl iki gecə sağalda bilməz, özünü bir dəfə', () => {
@@ -429,7 +429,7 @@ test('kamikadze istədiyi an özünü partladır, oyun qaldığı yerdən davam 
 test('komissar kamikadzeni vursa, o partlayır və birini aparır; “vətəndaşdır” yazılmır', () => {
   const { r, ps } = table(['mafia', 'kamikaze', 'detective', 'citizen', 'citizen', 'mafia', 'citizen']);
   act(r, ps, { 2: 1 }); dawn(r);
-  assert.deepEqual(r.event, { kind: 'dawn', deaths: [ps[1].id], saved: false, shot: ps[1].id, miss: false });
+  assert.deepEqual(r.event, { kind: 'dawn', deaths: [ps[1].id], saved: false, shot: ps[1].id, mob: null, miss: false });
   assert.equal(ps[2].notes[0].boom, true); assert.equal(ps[2].notes[0].hit, true);
   r.advance(); assert.equal(r.phase, 'revenge'); assert.equal(r.avenger, ps[1].id);
   r.act(ps[1].id, ps[0].id); r.advance(); assert.equal(ps[0].alive, false); r.advance(); assert.equal(r.phase, 'day');
@@ -568,4 +568,11 @@ test('gecədə aparıcının bağlantısı itsə, oyun bir dəqiqədən sonra da
   const { r, mod } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
   r.tick(5000); r.setOnline(mod.id, false); r.tick(60_000); assert.equal(r.phase, 'night');
   r.tick(66_000); assert.equal(r.phase, 'police'); assert.ok(r.endsAt);
+});
+
+test('qəzet mafiyanın kimi vurduğunu bilir, rollar gizlidirsə demir', () => {
+  const { r, ps } = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']);
+  act(r, ps, { 0: 1 }); dawn(r); assert.equal(r.view(ps[2].id).event.mob, ps[1].id);
+  const b = table(['mafia', 'detective', 'citizen', 'citizen', 'citizen']); b.r.settings.reveal = false;
+  act(b.r, b.ps, { 0: 1 }); dawn(b.r); assert.equal(b.r.view(b.ps[2].id).event.mob, null);
 });

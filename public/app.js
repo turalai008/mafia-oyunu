@@ -657,8 +657,9 @@ function paper() {
   let head, body, pics = [], note = null;
   if (e.kind === 'dawn') {
     const d = e.deaths.map(by);
-    head = d.length > 1 ? 'Qanlı gecə' : e.shot && d[0].role === 'kamikaze' ? `Komissar kamikadzeni vurdu` : e.shot ? `Komissar ${d[0].name} adlı cinayətkarı vurdu` : d.length ? `${d[0].name} ölü tapıldı` : e.saved ? 'Həkim bir canı xilas etdi' : e.miss ? 'Komissar səhv vurdu' : 'Şəhər sakit gecə keçirdi';
-    body = d.length ? d.map((p) => `${p.id === e.shot ? `${p.name} komissarın gülləsinə tuş gəldi.${p.role === 'kamikaze' ? ' İndi partlayır və bir nəfəri özü ilə aparacaq.' : ''}` : `${p.name} səhər küçədə tapılıb.`} ${known(p)}`).join(' ') : e.saved ? 'Gecə hücum olub, amma qurban sağdır. Adı açıqlanmır.' : e.miss ? 'Bu gecə heç kim ölmədi.' : 'Bu gecə heç kim ölmədi. Səbəbini isə hər kəs özü düşünsün.';
+    const cop = d.find((p) => p.id === e.mob && p.role === 'detective');
+    head = cop ? 'Mafiyalar komissarı vurdu' : d.length > 1 ? 'Qanlı gecə' : e.shot && d[0].role === 'kamikaze' ? `Komissar kamikadzeni vurdu` : e.shot ? `Komissar ${d[0].name} adlı cinayətkarı vurdu` : d.length ? `${d[0].name} ölü tapıldı` : e.saved ? 'Həkim bir canı xilas etdi' : e.miss ? 'Komissar səhv vurdu' : 'Şəhər sakit gecə keçirdi';
+    body = d.length ? d.map((p) => `${p.id === e.shot ? `${p.name} komissarın gülləsinə tuş gəldi.${p.role === 'kamikaze' ? ' İndi partlayır və bir nəfəri özü ilə aparacaq.' : ''}` : p === cop ? `Mafiyalar komissarı vurdu: ${p.name} səhər küçədə tapılıb.` : `${p.name} səhər küçədə tapılıb.`} ${known(p)}`).join(' ') : e.saved ? 'Gecə hücum olub, amma qurban sağdır. Adı açıqlanmır.' : e.miss ? 'Bu gecə heç kim ölmədi.' : 'Bu gecə heç kim ölmədi. Səbəbini isə hər kəs özü düşünsün.';
     if (e.miss) body += ' Komissar səhv vurdu: vətəndaşı vurdu, güllə yan keçdi. Vətəndaş oyunda qalır.';
     pics = d;
     const n = S.me.notes.filter((x) => x.night === S.day);
@@ -699,7 +700,9 @@ function gunfire() {
   gun.innerHTML = '<svg viewBox="0 0 320 130"><g fill="#0b0806" stroke="#6b5231" stroke-width="1.5"><path d="M2 58l66-10 22 2v22l-20 4L10 96z"/><path d="M88 46h112v25H88z"/><path d="M200 51h50v14h-50z"/><path d="M250 54h54v8h-54zM300 50h12v16h-12z"/><path d="M104 71l-10 38 17 3 12-41zM206 65l-4 25 13 2 6-27z"/><circle cx="160" cy="83" r="24"/><circle cx="160" cy="83" r="9"/><path d="M196 40h5v8h-5zM304 44h4v8h-4z"/></g></svg><b></b>';
   const hit = (s) => { s.f.append(hole(s.x, s.y, s.s)); };
   if (calm) { shots.forEach(hit); snd.play('death'); return; }
-  box.append(gun); snd.guns(shots.map((s) => s.at / 1000));
+  // Vətəndaş vurulanda güllədən əvvəl “vuh, vuhhh”. Rollar gizlidirsə, hər qurbanda eyni səslənir ki, rol bilinməsin.
+  const { mob } = S.event, vuh = S.settings.reveal ? mob && S.players.find((p) => p.id === mob).role === 'citizen' : true;
+  box.append(gun); snd.guns(shots.map((s) => s.at / 1000)); if (vuh) snd.play('vuh');
   for (const s of shots) setTimeout(() => {
     if (!s.f.isConnected) return;
     hit(s); gun.classList.toggle('jolt'); vibrate(28);
@@ -822,5 +825,5 @@ sound.append(h('i'), h('i'), h('i'));
 sound.addEventListener('click', () => { snd.toggle(); drawSound(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && (cardOpen || overlay.classList.contains('rules'))) closeOverlay(); });
 addEventListener('pointerdown', () => snd.wake()); // iOS səsi hər fasilədən sonra yenidən oyatmağı tələb edir
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ws?.readyState === 3 && !ws.stop) connect(); if (!S?.me.mod) { snd.sleep(document.hidden); if (S) send({ t: 'away', v: document.hidden }); } }); // zəng gəldi: masa bilsin
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ws?.readyState === 3 && !ws.stop) connect(); if (!S?.me.mod) { if (S && document.hidden) snd.still(); snd.sleep(document.hidden); if (S) send({ t: 'away', v: document.hidden }); } }); // zəng gəldi: masa bilsin
 drawSound(); home(); if (!seat()) intro(); connect();
