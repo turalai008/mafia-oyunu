@@ -43,6 +43,10 @@ Yüklənən şəkillər yalnız serverin yaddaşında saxlanır və otaq bağlan
 
 Oyunun açıldığı kompüterdə otağı açın, “Öz səsinizlə elanlar” bölməsində cümləni yazın və ya hazır səs faylını seçin. Elan mərhələ başlayanda yalnız aparıcının cihazından səslənir. Səslər `voice/` qovluğunda saxlanır.
 
+## GitHub
+
+Hər yenilik saxlananda (commit) bu layihəyə özü göndərilir. Oyunçuların şəkilləri və `voice/` qovluğundakı səs yazıları göndərilmir.
+
 ## Demo oyun
 
 Ana səhifədə "Demo oyun": aparıcı kimi (7 bot, kartları siz paylayırsınız) və ya oyunçu kimi (6 bot, aparıcını kompüter əvəz edir). Demo otağından çıxanda otaq silinir.
