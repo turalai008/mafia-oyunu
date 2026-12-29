@@ -110,7 +110,7 @@ const on = {
     if (!store.get(`save-${m.code}`)) try { for (const k of Object.keys(localStorage)) if (k.startsWith('mafia-save-') && Date.now() - (JSON.parse(localStorage[k])?.at ?? 0) > 864e5) localStorage.removeItem(k); } catch { /* məxfi rejim */ }
     store.set(`save-${m.code}`, { d: m.d, at: Date.now() });
   },
-  joined(m) { if (back) { back = null; closeOverlay(); toast('Oyun bərpa olundu, davam edirik.'); } const s = { code: m.code, token: m.token, mod: m.mod }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : `?r=${m.code}`); justJoined = true; },
+  joined(m) { if (back) { back = null; S = null; closeOverlay(); /* S boşdur: açıq qəzet də yenidən göstərilsin */ toast('Oyun bərpa olundu, davam edirik.'); } const s = { code: m.code, token: m.token, mod: m.mod }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : `?r=${m.code}`); justJoined = true; },
   lan(m) { lan = m.urls; if (screen === 'lobby') drawLobby(); },
   closed() { dropSeat(); toast('Aparıcı otağı bağladı.'); },
   state(m) { const old = S; S = m.s; deadline = S.remaining == null ? null : performance.now() + S.remaining; update(old);
