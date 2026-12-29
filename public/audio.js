@@ -95,11 +95,21 @@ export function stopVoice() { if (!voice) return; const v = voice; voice = null;
 // ── Mərhələ elanları: aparıcının yazdığı cümlələr (voice/ qovluğu) ──
 export let voices = {};
 const said = {};
-export async function lines() { voices = await fetch('/voices').then((r) => r.json()).catch(() => ({})); return voices; }
+// İnternetdə hər aparıcının səsi öz brauzerində (IndexedDB) saxlanır.
+export const own = isSecureContext && !/^(localhost|127\.)/.test(location.hostname);
+const box = (mode, run) => new Promise((ok, no) => {
+  const o = indexedDB.open('mafia-voice', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('v'); o.onerror = () => no(o.error);
+  o.onsuccess = () => { const t = o.result.transaction('v', mode), q = run(t.objectStore('v')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
+});
+export const keep = (k, wav) => box('readwrite', (s) => (wav ? s.put({ wav, at: Date.now() }, k) : s.delete(k))).then(() => true, () => false);
+export async function lines() {
+  if (own) { try { const keys = await box('readonly', (s) => s.getAllKeys()), all = await box('readonly', (s) => s.getAll()); voices = Object.fromEntries(keys.map((k, i) => [k, all[i].at])); } catch { voices = {}; } return voices; }
+  voices = await fetch('/voices').then((r) => r.json()).catch(() => ({})); return voices; }
 export async function say(kind) {
   if (!ctx || !voices[kind]) return 0;
   const key = `${kind}-${voices[kind]}`;
-  const buf = said[key] ??= await fetch(`/voice/${kind}.wav?${voices[kind]}`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null);
+  const buf = said[key] ??= await (own ? box('readonly', (s) => s.get(kind)).then((x) => x.wav) : fetch(`/voice/${kind}.wav?${voices[kind]}`).then((r) => r.arrayBuffer())).then((b) => ctx.decodeAudioData(b)).catch(() => null);
   if (!buf) { delete said[key]; return 0; }
   stopVoice();
   const src = ctx.createBufferSource(), out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), t = ctx.currentTime + 0.5, g = duck.gain;

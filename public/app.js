@@ -85,7 +85,7 @@ let justJoined = false;
 const on = {
   // Server yenilənibsə, köhnə səhifə özü təzələnir; yer və şəkil yaddaşda qalır.
   hello(m) { if (version && version !== m.v) location.reload(); version = m.v; },
-  joined(m) { const s = { code: m.code, token: m.token }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : '?oyuncu'); justJoined = true; },
+  joined(m) { const s = { code: m.code, token: m.token }; store.set('seat', s, sessionStorage); if (!m.demo) store.set('last', { ...s, at: Date.now() }); history.replaceState(null, '', m.mod || m.demo ? location.pathname : `?r=${m.code}`); justJoined = true; },
   lan(m) { lan = m.urls; if (screen === 'lobby') drawLobby(); },
   closed() { dropSeat(); toast('Aparıcı otağı bağladı.'); },
   state(m) { const old = S; S = m.s; deadline = S.remaining == null ? null : performance.now() + S.remaining; update(old);
@@ -108,7 +108,7 @@ const on = {
     if (m.code === 'started' && (m.seats?.length || m.watch)) { reclaim(m); return; }
     if (m.code === 'denied') closeOverlay();
     if (m.code === 'gone') { dropSeat(); toast(ERR.gone); return; }
-    toast(ERR[m.code] ?? ERR.bad);
+    toast(m.code === 'room' && net ? 'Bu otaq bağlanıb və ya link səhvdir. Aparıcıdan yeni link istəyin.' : ERR[m.code] ?? ERR.bad);
   },
   // Aparıcıya: yerini itirən oyunçu geri qayıtmaq istəyir.
   claim(m) {
@@ -247,7 +247,9 @@ function rules() {
 
 // ── Lobbi ──────────────────────────────────────────────────────
 const MAIN = ['mafia', 'detective', 'kamikaze', 'citizen'], EXTRA = ['don', 'doctor', 'singer', 'bodyguard', 'maniac'];
-const invite = () => `${/^(localhost|127\.)/.test(location.hostname) && lan[0] ? lan[0] : location.origin}/?${S.demo ? `r=${S.code}` : 'oyuncu'}`;
+const invite = () => `${/^(localhost|127\.)/.test(location.hostname) && lan[0] ? lan[0] : location.origin}/?r=${S.code}`;
+// Mac-dakı oyun http ilə Wi-Fi-da, internetdəki isə https ilə açılır.
+const net = location.protocol === 'https:';
 // Vətəndaş sayı seçilməyibsə, xüsusi kartlardan qalan bütün oyunçulardır.
 const citizens = () => S.settings.citizens ?? Math.max(0, S.players.length - Object.values(S.settings.roles).reduce((a, b) => a + b, 0));
 function lobby() {
@@ -289,13 +291,15 @@ function lobby() {
     talk.box);
   ui = { seats, hint, wa, url, tempo, tempoNote, auto, tunes, reveal, start, bot, mix, rows: [...stage.querySelectorAll('.roles li')], ...talk };
 }
-// Aparıcının öz səsi ilə elanlar. Brauzer mikrofonu yalnız oyunun açıldığı kompüterdə (localhost) verir.
+// Aparıcının öz səsi ilə elanlar. Brauzer mikrofonu yalnız https-də və oyunun açıldığı kompüterdə (localhost) verir.
+// İnternetdə yazı aparıcının öz brauzerində qalır, serverə getmir.
 const LINES = { night: ['Gecə başlayır', 'Şəhər yatır, mafiya oyanır.'], police: ['Komissarın növbəsi', 'Mafiya yatır, komissar oyanır.'], dawn: ['Səhər', 'Səhər açıldı, hamı oyanır.'], ballot: ['Səsvermə', 'Səsvermə başlayır.'], duel: ['Duel', 'Duel başlayır.'] };
 function studio() {
-  const local = /^(localhost|127\.)/.test(location.hostname), box = h('details.studio', {}, h('summary', {}, 'Öz səsinizlə elanlar'));
+  const local = isSecureContext, box = h('details.studio', {}, h('summary', {}, 'Öz səsinizlə elanlar'));
   if (!local) { box.append(h('p.hint', {}, 'Səsi yalnız oyunun açıldığı kompüterdə, localhost səhifəsində yazmaq olur. Yazılan səs burada da eşidiləcək.')); return box; }
   let live = null;
   const save = async (k, wav) => {
+    if (snd.own) { if (!await snd.keep(k, wav)) toast('Səs saxlanmadı, yenidən yoxlayın.'); await snd.lines(); draw(); return; }
     const s = seat(), r = s && await fetch('/voice', { method: wav ? 'POST' : 'DELETE', headers: { 'x-code': s.code, 'x-token': s.token, 'x-kind': k }, body: wav ?? undefined }).catch(() => null);
     if (!r?.ok) toast('Səs saxlanmadı, yenidən yoxlayın.');
     await snd.lines(); draw();
@@ -317,7 +321,7 @@ function studio() {
     return { k, go, hear, del, el: h('li', {}, h('b', {}, t), h('span', {}, `“${say}”`), h('.voicebtns', {}, go, hear, file, h('label.link', { for: `v-${k}` }, 'Fayl seç'), del)) };
   });
   const draw = () => rows.forEach(({ k, go, hear, del, el }) => { const on = live?.kind === k, has = !!snd.voices[k]; setText(go, on ? 'Bitir' : has ? 'Yenidən yaz' : 'Səsimi yaz'); go.classList.toggle('main', on); go.disabled = !!live && !on; hear.hidden = del.hidden = !has; el.classList.toggle('has', has); });
-  box.append(h('p.hint', {}, '“Səsimi yaz” basın, cümləni deyin, “Bitir” basın. Elan mərhələ başlayanda yalnız sizin cihazınızdan səslənir.'), h('ul', {}, rows.map((r) => r.el)));
+  box.append(h('p.hint', {}, '“Səsimi yaz” basın, cümləni deyin, “Bitir” basın. Elan mərhələ başlayanda yalnız sizin cihazınızdan səslənir.' + (snd.own ? ' Yazı yalnız bu cihazda saxlanır, başqa telefondan aparıcılıq etsəniz, orada yenidən yazın.' : '')), h('ul', {}, rows.map((r) => r.el)));
   snd.lines().then(draw); draw();
   return box;
 }
@@ -339,7 +343,7 @@ function drawLobby() {
   }
   const link = invite();
   setText(ui.url, link);
-  ui.wa.href = 'https://wa.me/?text=' + encodeURIComponent(`Tural AI-\u2060ın yaratdığı mafiya oyununa xoş gəlmisiniz!\nMAFIA: Gecənin Sirləri\n\nEyni Wi-Fi-a qoşulub linki açın, şəklinizi çəkin, adınızı yazın və oyuna girin.\n${link}`);
+  ui.wa.href = 'https://wa.me/?text=' + encodeURIComponent(`Tural AI-\u2060ın yaratdığı mafiya oyununa xoş gəlmisiniz!\nMAFIA: Gecənin Sirləri\n\n${net ? 'Linki açın' : 'Eyni Wi-Fi-a qoşulub linki açın'}, şəklinizi çəkin, adınızı yazın və oyuna girin.\n${link}`);
   for (const li of ui.rows) {
     const r = li.dataset.r, c = r === 'citizen' ? citizens() : S.settings.roles[r];
     setText($('output', li), String(c)); li.classList.toggle('none', !c);
@@ -378,10 +382,10 @@ function goBack() {
   snd.play('tap');
   const demo = !!S.demo, gone = demo || (!S.me.mod && ['lobby', 'end'].includes(S.phase));
   if (gone) { send({ t: 'leave' }); if (!demo) store.del('last'); } else { const l = store.get('last'); if (l) store.set('last', { ...l, at: Date.now() }); }
-  const mod = S.me.mod;
+  const mod = S.me.mod, back = `?r=${S.code}`;
   awake(false); store.del('seat', sessionStorage); S = null; chat = []; deadline = null; asks.replaceChildren();
   document.body.classList.remove('is-mod');
-  history.replaceState(null, '', mod || demo ? location.pathname : '?oyuncu');
+  history.replaceState(null, '', mod || demo ? location.pathname : back);
   closeOverlay(); home();
   if (!gone) { ws.quiet = true; ws.close(); }
 }
@@ -389,7 +393,7 @@ const backBtn = () => h('button.goback', { type: 'button', 'aria-label': 'Geri q
 function leave() {
   if (S?.me.mod ? !confirm('Otaq hamı üçün bağlanacaq. Bağlayırsınız?') : S && !['lobby', 'end'].includes(S.phase) && !confirm('Oyundan çıxsanız, yerinizə bot oynayacaq. Çıxırsınız?')) return;
   // Oyunçu çıxanda da qonaq səhifəsində qalır: təsadüfən ikinci otaq açmasın.
-  send({ t: 'leave' }); history.replaceState(null, '', !S || S.me.mod || S.demo ? location.pathname : '?oyuncu'); dropSeat();
+  send({ t: 'leave' }); history.replaceState(null, '', !S || S.me.mod || S.demo ? location.pathname : `?r=${S.code}`); dropSeat();
 }
 
 // ── Oyunçu kartları ────────────────────────────────────────────
@@ -756,6 +760,9 @@ function update(old) {
   }
   drawChat();
 }
+
+// İnternetdəki server 15 dəqiqə səssizlikdən sonra yatır: otaq açıq olduqca onu oyaq saxlayırıq.
+setInterval(() => { if (S) send({ t: 'hi' }); }, 240_000);
 
 // Taymer: hər saniyədə dörd dəfə, layout-a toxunmadan.
 setInterval(() => {

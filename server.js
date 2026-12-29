@@ -12,22 +12,24 @@ const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-const MAX_ROOMS = 500;
+// İnternetdə (Render) bir serverdə çoxlu aparıcı olur: otağa yalnız öz linki ilə girilir, heç nə diskə yazılmır.
+const ONLINE = process.env.RENDER === 'true' || process.env.ONLINE === '1';
+const MAX_ROOMS = ONLINE ? 60 : 500, CODE_LEN = ONLINE ? 6 : 4;
 const ALPHABET = 'ABCDEFGHJKMNPRSTUVXYZ23456789';
 
 const MAX_IMAGE = 700_000;
 // Telefonların aça biləcəyi ünvan: aparıcı oyunu localhost-dan açsa belə, dəvət linki Wi-Fi ünvanı ilə getsin.
-const lan = () => HOST !== '0.0.0.0' ? [] : Object.entries(networkInterfaces())
+const lan = () => ONLINE || HOST !== '0.0.0.0' ? [] : Object.entries(networkInterfaces())
   .flatMap(([name, list]) => list.filter((i) => i.family === 'IPv4' && !i.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(i.address)).map((i) => ({ name, ip: i.address })))
   .sort((a, b) => /^(en|eth|wl)/.test(b.name) - /^(en|eth|wl)/.test(a.name)).map((x) => `http://${x.ip}:${PORT}`);
 
 // Aparıcının öz səsi ilə elanlar. Mikrofon yalnız oyunun açıldığı kompüterdə işləyir, ona görə yazmaq da yalnız oradan olur.
 const VOICES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'voice'), LINES = ['night', 'police', 'dawn', 'ballot', 'duel'], MAX_VOICE = 1_500_000;
-const voices = async () => Object.fromEntries((await Promise.all(LINES.map((k) => stat(path.join(VOICES, `${k}.wav`)).then((x) => [k, Math.round(x.mtimeMs)], () => null)))).filter(Boolean));
+const voices = async () => ONLINE ? {} : Object.fromEntries((await Promise.all(LINES.map((k) => stat(path.join(VOICES, `${k}.wav`)).then((x) => [k, Math.round(x.mtimeMs)], () => null)))).filter(Boolean));
 async function voice(req, res) {
   const deny = (n) => { res.writeHead(n, { connection: 'close' }).end(); };
   const room = rooms.get(String(req.headers['x-code'] ?? '')), who = room?.members.find((m) => m.token === req.headers['x-token']), kind = String(req.headers['x-kind'] ?? '');
-  if (!/^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress ?? '') || !who || !room.isMod(who.id) || !LINES.includes(kind)) return deny(403);
+  if (ONLINE || !/^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress ?? '') || !who || !room.isMod(who.id) || !LINES.includes(kind)) return deny(403);
   const file = path.join(VOICES, `${kind}.wav`);
   if (req.method === 'DELETE') { await rm(file, { force: true }); res.writeHead(204).end(); return; }
   const parts = []; let size = 0;
@@ -63,7 +65,7 @@ const server = http.createServer(async (req, res) => {
     if (['POST', 'DELETE'].includes(req.method) && req.url === '/voice') return await voice(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     const { pathname } = new URL(req.url, 'http://x');
-    const img = /^\/img\/([A-Z0-9]{4})\/([pr]-[a-z0-9]+)-\d+\.jpg$/.exec(pathname);
+    const img = /^\/img\/([A-Z0-9]{4,6})\/([pr]-[a-z0-9]+)-\d+\.jpg$/.exec(pathname);
     if (img) {
       const hit = rooms.get(img[1])?.images.get(img[2]);
       if (!hit) { res.writeHead(404).end(); return; }
@@ -92,22 +94,22 @@ const server = http.createServer(async (req, res) => {
 const rooms = new Map();   // kod → Room
 const sockets = new Map(); // oyunçu id → ws
 
-// Oyunçu kod yazmır: aparıcısı yerində olan ən yeni açıq otağa düşür. Kod yalnız demo linkində qalır.
+// Dəvət linkində otağın kodu var. Mac-da köhnə linklə gələn aparıcısı yerində olan ən yeni açıq otağa düşür.
 function roomFor(code) {
   const named = rooms.get(code);
-  if (named?.phase === 'lobby') return named;
+  if (named || ONLINE) return named;
   const real = [...rooms.values()].filter((r) => !r.demo).reverse();
   const open = real.filter((r) => r.phase === 'lobby');
-  return open.find((r) => r.mod?.online) ?? real.find((r) => r.playing && r.mod?.online) ?? open[0] ?? named;
+  return open.find((r) => r.mod?.online) ?? real.find((r) => r.playing && r.mod?.online) ?? open[0];
 }
 // Aparıcının seçdiyi musiqi girişdə də çalınsın və növbəti oyunda qalsın.
 const MUSIC_FILE = new URL('./.music', import.meta.url);
-let music = await readFile(MUSIC_FILE, 'utf8').then((s) => (MUSIC.includes(s) ? s : 'theme'), () => 'theme');
-function saveMusic(name) { music = name; writeFile(MUSIC_FILE, name).catch(() => {}); }
+let music = ONLINE ? 'theme' : await readFile(MUSIC_FILE, 'utf8').then((s) => (MUSIC.includes(s) ? s : 'theme'), () => 'theme');
+function saveMusic(name) { if (ONLINE) return; music = name; writeFile(MUSIC_FILE, name).catch(() => {}); }
 function newRoom() {
   if (rooms.size >= MAX_ROOMS) throw new GameError('busy');
   let code;
-  do code = Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (rooms.has(code));
+  do code = Array.from({ length: CODE_LEN }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (rooms.has(code));
   const room = new Room(code);
   room.settings.music = music;
   Object.assign(room, { sentVersion: -1, sentChat: 0, emptyAt: null, claims: new Map() });

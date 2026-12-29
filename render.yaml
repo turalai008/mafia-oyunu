@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: mafia-gecenin-sirleri
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit

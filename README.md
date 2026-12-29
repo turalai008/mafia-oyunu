@@ -43,6 +43,10 @@ Yüklənən şəkillər yalnız serverin yaddaşında saxlanır və otaq bağlan
 
 Oyunun açıldığı kompüterdə otağı açın, “Öz səsinizlə elanlar” bölməsində cümləni yazın və ya hazır səs faylını seçin. Elan mərhələ başlayanda yalnız aparıcının cihazından səslənir. Səslər `voice/` qovluğunda saxlanır.
 
+## İnternetdə (Render)
+
+`render.yaml` hazırdır: Render-də “New → Blueprint” seçib bu layihəni göstərmək kifayətdir. Orada hər otağın öz linki olur (`/?r=KOD`), otaqlar qarışmır. Otaqlar və şəkillər yaddaşdadır: server yenidən başlasa, gedən oyun itir. Pulsuz variant 15 dəqiqə boş qalanda yatır, ilk açılış təxminən bir dəqiqə çəkir. Kompüterdə eyni rejim: `ONLINE=1 npm start`.
+
 ## GitHub
 
 Hər yenilik saxlananda (commit) bu layihəyə özü göndərilir. Oyunçuların şəkilləri və `voice/` qovluğundakı səs yazıları göndərilmir.
